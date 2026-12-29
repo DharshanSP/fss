@@ -16,9 +16,9 @@ interface Particle {
   phase: number;
 }
 
-const INTERACTION_RADIUS = 148;
-const LINK_DISTANCE = 136;
-const MAX_LINKS_PER_NODE = 3;
+const INTERACTION_RADIUS = 160;
+const LINK_DISTANCE = 178;
+const MAX_LINKS_PER_NODE = 5;
 const WRAP_MARGIN = 28;
 
 function lerp(start: number, end: number, factor: number): number {
@@ -27,17 +27,17 @@ function lerp(start: number, end: number, factor: number): number {
 
 function createParticles(width: number, height: number): Particle[] {
   const area = width * height;
-  const count = Math.max(24, Math.min(64, Math.round(area / 23000)));
+  const count = Math.max(30, Math.min(76, Math.round(area / 19000)));
   const particles: Particle[] = [];
 
   for (let i = 0; i < count; i += 1) {
-    const isTealOrb = i % 6 === 0;
+    const isTealOrb = i % 5 === 0;
     const baseRadius = isTealOrb
-      ? 4.8 + (i % 4) * 1.4
-      : 1.4 + (i % 3) * 0.45;
+      ? 5.5 + (i % 4) * 1.6
+      : 1.6 + (i % 3) * 0.55;
     const baseAlpha = isTealOrb
-      ? 0.12 + (i % 3) * 0.03
-      : 0.24 + (i % 4) * 0.04;
+      ? 0.24 + (i % 3) * 0.04
+      : 0.34 + (i % 4) * 0.05;
 
     const angle = (i * 2.39996) % (Math.PI * 2);
     const speed = isTealOrb ? 0.14 : 0.22 + (i % 5) * 0.03;
@@ -179,11 +179,10 @@ export function InteractiveBackdrop() {
         p.offsetY = lerp(p.offsetY, targetOffsetY, lerpFactor);
       }
 
-      // 2. Draw sparse triangular cluster connections between nearby dot vertices
-      ctx.lineWidth = 0.75;
+      // 2. Draw denser triangular cluster connections between nearby particles
+      ctx.lineWidth = 0.85;
       for (let i = 0; i < particles.length; i += 1) {
         const a = particles[i];
-        if (a.isTealOrb) continue;
 
         let links = 0;
         const ax = a.x + a.offsetX;
@@ -192,7 +191,6 @@ export function InteractiveBackdrop() {
         for (let j = i + 1; j < particles.length; j += 1) {
           if (links >= MAX_LINKS_PER_NODE) break;
           const b = particles[j];
-          if (b.isTealOrb) continue;
 
           const bx = b.x + b.offsetX;
           const by = b.y + b.offsetY;
@@ -202,13 +200,13 @@ export function InteractiveBackdrop() {
 
           if (dist < LINK_DISTANCE) {
             const proximity = 1 - dist / LINK_DISTANCE;
-            const boost =
-              a.currentAlpha > a.baseAlpha + 0.04 || b.currentAlpha > b.baseAlpha + 0.04
-                ? 0.07
-                : 0;
-            const strokeAlpha = proximity * 0.13 + boost;
+            const hovered =
+              a.currentAlpha > a.baseAlpha + 0.04 || b.currentAlpha > b.baseAlpha + 0.04;
+            const strokeAlpha = proximity * 0.22 + (hovered ? 0.12 : 0);
 
-            ctx.strokeStyle = `rgba(65, 96, 152, ${strokeAlpha.toFixed(3)})`;
+            ctx.strokeStyle = hovered
+              ? `rgba(14, 130, 175, ${strokeAlpha.toFixed(3)})`
+              : `rgba(56, 94, 168, ${strokeAlpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.moveTo(ax, ay);
             ctx.lineTo(bx, by);
@@ -218,42 +216,37 @@ export function InteractiveBackdrop() {
         }
       }
 
-      // 3. Draw particles (soft translucent teal orbs + crisp slate-blue vertices)
+      // 3. Draw glowing particles (soft translucent cyan/teal orbs + glowing slate-blue vertices)
       for (let i = 0; i < particles.length; i += 1) {
         const p = particles[i];
         const px = p.x + p.offsetX;
         const py = p.y + p.offsetY;
 
         if (p.isTealOrb) {
-          const gradient = ctx.createRadialGradient(
-            px,
-            py,
-            0,
-            px,
-            py,
-            p.currentRadius * 1.45,
-          );
-          gradient.addColorStop(0, `rgba(0, 151, 156, ${p.currentAlpha.toFixed(3)})`);
-          gradient.addColorStop(
-            0.6,
-            `rgba(56, 189, 248, ${(p.currentAlpha * 0.45).toFixed(3)})`,
-          );
+          const glowRadius = p.currentRadius * 2.35;
+          const gradient = ctx.createRadialGradient(px, py, 0, px, py, glowRadius);
+          gradient.addColorStop(0, `rgba(20, 184, 166, ${(p.currentAlpha * 1.15).toFixed(3)})`);
+          gradient.addColorStop(0.45, `rgba(56, 189, 248, ${(p.currentAlpha * 0.62).toFixed(3)})`);
           gradient.addColorStop(1, 'rgba(56, 189, 248, 0)');
 
           ctx.fillStyle = gradient;
           ctx.beginPath();
-          ctx.arc(px, py, p.currentRadius * 1.45, 0, Math.PI * 2);
+          ctx.arc(px, py, glowRadius, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Subtle halo when zoomed on cursor proximity
-          if (p.currentRadius > p.baseRadius * 1.2) {
-            ctx.fillStyle = `rgba(49, 87, 200, ${(p.currentAlpha * 0.18).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(px, py, p.currentRadius * 2.1, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          // Soft ambient + hover glow aura around every vertex
+          const haloRadius = p.currentRadius * (p.currentRadius > p.baseRadius * 1.2 ? 3.2 : 2.4);
+          const halo = ctx.createRadialGradient(px, py, 0, px, py, haloRadius);
+          halo.addColorStop(0, `rgba(49, 87, 200, ${(p.currentAlpha * 0.42).toFixed(3)})`);
+          halo.addColorStop(0.55, `rgba(56, 189, 248, ${(p.currentAlpha * 0.18).toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
 
-          ctx.fillStyle = `rgba(49, 87, 200, ${p.currentAlpha.toFixed(3)})`;
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(px, py, haloRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `rgba(49, 87, 200, ${Math.min(0.88, p.currentAlpha * 1.2).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(px, py, p.currentRadius, 0, Math.PI * 2);
           ctx.fill();

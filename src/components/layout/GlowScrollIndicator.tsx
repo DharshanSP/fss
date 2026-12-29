@@ -3,30 +3,26 @@ import './GlowScrollIndicator.css';
 
 interface ScrollMetrics {
   progress: number;
-  thumbRatio: number;
   isScrollable: boolean;
 }
 
 function readScrollMetrics(): ScrollMetrics {
   const doc = document.documentElement;
-  const scrollHeight = doc.scrollHeight;
-  const clientHeight = window.innerHeight;
-  const maxScroll = Math.max(0, scrollHeight - clientHeight);
+  const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
 
   if (maxScroll <= 4) {
-    return { progress: 0, thumbRatio: 1, isScrollable: false };
+    return { progress: 0, isScrollable: false };
   }
 
   const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-  const thumbRatio = Math.min(0.45, Math.max(0.1, clientHeight / scrollHeight));
-  return { progress, thumbRatio, isScrollable: true };
+  return { progress, isScrollable: true };
 }
 
 export function GlowScrollIndicator() {
   const [metrics, setMetrics] = useState<ScrollMetrics>(() =>
     typeof window !== 'undefined'
       ? readScrollMetrics()
-      : { progress: 0, thumbRatio: 0.2, isScrollable: false },
+      : { progress: 0, isScrollable: false },
   );
   const [isScrolling, setIsScrolling] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -47,7 +43,7 @@ export function GlowScrollIndicator() {
       }
       scrollTimerRef.current = window.setTimeout(() => {
         setIsScrolling(false);
-      }, 240);
+      }, 260);
 
       if (rafId === 0) {
         rafId = window.requestAnimationFrame(() => {
@@ -57,11 +53,8 @@ export function GlowScrollIndicator() {
       }
     };
 
-    const onResize = () => {
-      updateMetrics();
-    };
+    const onResize = () => updateMetrics();
 
-    // Recompute if document height changes (e.g., expanding timeline/anomaly cards)
     const resizeObserver = new ResizeObserver(() => {
       updateMetrics();
     });
@@ -113,13 +106,16 @@ export function GlowScrollIndicator() {
     return null;
   }
 
-  const thumbHeightPct = metrics.thumbRatio * 100;
-  const thumbTopPct = metrics.progress * (100 - thumbHeightPct);
+  // Stacked fill grows from top (min 6% pill) to 100% at the bottom of the page
+  const fillPct = Math.max(6, metrics.progress * 100);
+  const isComplete = metrics.progress >= 0.985;
 
   return (
     <div
       ref={trackRef}
-      className={`glow-scroll-track ${isScrolling ? 'is-scrolling' : ''}`}
+      className={`glow-scroll-track ${isScrolling ? 'is-scrolling' : ''} ${
+        isComplete ? 'is-complete' : ''
+      }`}
       aria-hidden="true"
       onPointerDown={(event) => {
         draggingRef.current = true;
@@ -128,12 +124,11 @@ export function GlowScrollIndicator() {
     >
       <div className="glow-scroll-rail" />
       <div
-        className="glow-scroll-thumb"
-        style={{
-          height: `${thumbHeightPct.toFixed(2)}%`,
-          top: `${thumbTopPct.toFixed(2)}%`,
-        }}
-      />
+        className="glow-scroll-fill"
+        style={{ height: `${fillPct.toFixed(2)}%` }}
+      >
+        <span className="glow-scroll-tip" />
+      </div>
     </div>
   );
 }

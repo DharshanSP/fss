@@ -46,12 +46,12 @@
 
 .kpi-card--warning {
   border-color: var(--warning-border);
-  background: linear-gradient(180deg, #fffdf8 0%, #ffffff 100%);
+  background: linear-gradient(180deg, rgba(255, 250, 238, 0.78) 0%, rgba(255, 255, 255, 0.68) 100%);
 }
 
 .kpi-card--negative {
   border-color: var(--critical-border);
-  background: linear-gradient(180deg, #fffafa 0%, #ffffff 100%);
+  background: linear-gradient(180deg, rgba(255, 245, 245, 0.78) 0%, rgba(255, 255, 255, 0.68) 100%);
 }
 
 .kpi-top {

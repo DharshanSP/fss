@@ -205,7 +205,7 @@
 
 .timeline-card__details {
   padding: 0.9rem 1.15rem 1.05rem;
-  background: var(--surface-soft);
+  background: rgba(240, 245, 252, 0.64);
   border-top: 1px solid var(--border);
 }
 

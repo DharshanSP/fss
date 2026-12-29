@@ -2,8 +2,8 @@
   position: fixed;
   top: calc(var(--header-height) + 10px);
   bottom: 12px;
-  right: 5px;
-  width: 10px;
+  right: 6px;
+  width: 12px;
   z-index: 95;
   display: flex;
   justify-content: center;
@@ -12,56 +12,81 @@
 }
 
 .glow-scroll-rail {
-  width: 4px;
+  width: 5px;
   height: 100%;
   border-radius: 999px;
-  background: rgba(14, 36, 70, 0.06);
+  background: rgba(14, 36, 70, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(49, 87, 200, 0.08);
   transition: background-color 0.2s ease, width 0.2s ease;
 }
 
 .glow-scroll-track:hover .glow-scroll-rail {
-  width: 6px;
-  background: rgba(14, 36, 70, 0.1);
+  width: 7px;
+  background: rgba(14, 36, 70, 0.12);
 }
 
-.glow-scroll-thumb {
+.glow-scroll-fill {
   position: absolute;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
   width: 6px;
-  min-height: 36px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #3157c8 0%, #0f7d82 55%, #38bdf8 100%);
+  background: linear-gradient(180deg, #3157c8 0%, #0ea5e9 58%, #2dd4bf 100%);
   box-shadow:
-    0 0 8px rgba(49, 87, 200, 0.32),
-    0 0 14px rgba(15, 125, 130, 0.2);
+    0 0 10px rgba(49, 87, 200, 0.45),
+    0 0 20px rgba(14, 165, 233, 0.35),
+    0 0 30px rgba(45, 212, 191, 0.22);
   transition:
     width 0.18s ease,
     box-shadow 0.24s ease,
     filter 0.24s ease;
-  animation: glowScrollPulse 3.6s ease-in-out infinite;
+  animation: glowScrollPulse 3.2s ease-in-out infinite;
 }
 
-.glow-scroll-track:hover .glow-scroll-thumb,
-.glow-scroll-track.is-scrolling .glow-scroll-thumb {
+.glow-scroll-tip {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #67e8f9;
+  box-shadow:
+    0 0 8px rgba(56, 189, 248, 0.9),
+    0 0 16px rgba(45, 212, 191, 0.75);
+}
+
+.glow-scroll-track:hover .glow-scroll-fill,
+.glow-scroll-track.is-scrolling .glow-scroll-fill {
   width: 7px;
   filter: brightness(1.08);
   box-shadow:
-    0 0 12px rgba(49, 87, 200, 0.52),
-    0 0 22px rgba(56, 189, 248, 0.45);
+    0 0 14px rgba(49, 87, 200, 0.68),
+    0 0 28px rgba(14, 165, 233, 0.58),
+    0 0 42px rgba(45, 212, 191, 0.42);
+}
+
+.glow-scroll-track.is-complete .glow-scroll-fill {
+  background: linear-gradient(180deg, #3157c8 0%, #0f7d82 50%, #2dd4bf 100%);
+  box-shadow:
+    0 0 16px rgba(15, 125, 130, 0.65),
+    0 0 32px rgba(45, 212, 191, 0.58);
 }
 
 @keyframes glowScrollPulse {
   0%,
   100% {
     box-shadow:
-      0 0 8px rgba(49, 87, 200, 0.28),
-      0 0 14px rgba(15, 125, 130, 0.18);
+      0 0 10px rgba(49, 87, 200, 0.42),
+      0 0 20px rgba(14, 165, 233, 0.32);
   }
   50% {
     box-shadow:
-      0 0 11px rgba(49, 87, 200, 0.42),
-      0 0 18px rgba(56, 189, 248, 0.32);
+      0 0 14px rgba(49, 87, 200, 0.58),
+      0 0 26px rgba(56, 189, 248, 0.46),
+      0 0 36px rgba(45, 212, 191, 0.3);
   }
 }
 
@@ -74,14 +99,17 @@
   .glow-scroll-rail {
     width: 3px;
   }
-  .glow-scroll-thumb {
+  .glow-scroll-fill {
     width: 4px;
-    min-height: 28px;
+  }
+  .glow-scroll-tip {
+    width: 6px;
+    height: 6px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glow-scroll-thumb {
+  .glow-scroll-fill {
     animation: none;
   }
 }
