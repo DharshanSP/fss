@@ -148,7 +148,7 @@ export function ExecutiveSummary({ dataset }: ExecutiveSummaryProps) {
           {/* 3. Revenue Growth */}
           <article className={`card kpi-card ${growthFlagged ? 'kpi-card--warning' : ''}`}>
             <div className="kpi-top">
-              <span className="kpi-label">Revenue growth (YoY)</span>
+              <span className="kpi-label">Revenue growth</span>
               <span className="kpi-fy">
                 {sum.latestFinancialYear ? `FY ${sum.latestFinancialYear}` : 'N/A'}
               </span>

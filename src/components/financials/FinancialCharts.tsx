@@ -193,7 +193,8 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
               onClick={() => setViewMode('separate')}
             >
               <Columns2 size={14} aria-hidden="true" />
-              Separate charts
+              <span className="toggle-label--desktop">Separate charts</span>
+              <span className="toggle-label--mobile">Separate</span>
             </button>
             <button
               type="button"
@@ -203,7 +204,8 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
               onClick={() => setViewMode('combined')}
             >
               <BarChart3 size={14} aria-hidden="true" />
-              Combined view
+              <span className="toggle-label--desktop">Combined view</span>
+              <span className="toggle-label--mobile">Combined</span>
             </button>
             <button
               type="button"
@@ -213,7 +215,8 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
               onClick={() => setViewMode('table')}
             >
               <Table2 size={14} aria-hidden="true" />
-              Audit table
+              <span className="toggle-label--desktop">Audit table</span>
+              <span className="toggle-label--mobile">Table</span>
             </button>
           </div>
         </div>
@@ -268,7 +271,7 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
                     <Tooltip content={<FinancialTooltip />} />
                     <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                     <Line
-                      type="monotone"
+                      type="linear"
                       dataKey="revenueCr"
                       name="Revenue (₹ Cr)"
                       stroke="#3157C8"
@@ -467,7 +470,7 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
                   </Bar>
                   <Line
                     yAxisId="rev"
-                    type="monotone"
+                    type="linear"
                     dataKey="revenueCr"
                     name="Revenue (₹ Cr, left axis)"
                     stroke="#3157C8"

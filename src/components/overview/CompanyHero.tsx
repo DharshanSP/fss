@@ -60,9 +60,20 @@ export function CompanyHero({ dataset, sourceLabel }: CompanyHeroProps) {
       `${dataset.duplicateGroups.length} duplicate filing${dataset.duplicateGroups.length === 1 ? '' : 's'} deduplicated`,
     );
   }
-  if (dataset.revisionGroups.length > 0) {
+  const explicitRevisionsCount = dataset.revisionGroups.filter(
+    (g) => g.selectionMethod === 'explicit_revised_note',
+  ).length;
+  const unmarkedMultiCount = dataset.revisionGroups.filter(
+    (g) => g.selectionMethod !== 'explicit_revised_note',
+  ).length;
+  if (explicitRevisionsCount > 0) {
     caveats.push(
-      `${dataset.revisionGroups.length} revised filing${dataset.revisionGroups.length === 1 ? '' : 's'} prioritized`,
+      `${explicitRevisionsCount} revised filing${explicitRevisionsCount === 1 ? '' : 's'} prioritized`,
+    );
+  }
+  if (unmarkedMultiCount > 0) {
+    caveats.push(
+      `${unmarkedMultiCount} FY${unmarkedMultiCount === 1 ? '' : 's'} with conflicting/multiple filings`,
     );
   }
   if (hasHighIssues) {

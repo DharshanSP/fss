@@ -88,6 +88,7 @@ export function Header({
           <button
             type="button"
             className={`btn btn-sm ${sourceMode === 'custom' ? 'btn-primary' : ''}`}
+            aria-label="Inspect or test JSON data"
             onClick={onOpenJsonModal}
           >
             <FileCode2 size={14} aria-hidden="true" />

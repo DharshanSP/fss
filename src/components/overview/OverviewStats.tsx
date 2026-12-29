@@ -12,7 +12,7 @@ export function OverviewStats({ dataset }: OverviewStatsProps) {
 
   const stats = [
     {
-      label: 'Incorporation date',
+      label: 'Incorporated',
       value: company.incorporationDateDisplay ?? 'Not in dataset',
       sub: company.incorporationDateIso
         ? `ISO ${company.incorporationDateIso}`
@@ -30,7 +30,7 @@ export function OverviewStats({ dataset }: OverviewStatsProps) {
           : 'Not specified in JSON',
     },
     {
-      label: 'Original directors',
+      label: 'Founding board',
       value:
         company.initialDirectors.length > 0
           ? String(company.initialDirectors.length)
@@ -41,14 +41,14 @@ export function OverviewStats({ dataset }: OverviewStatsProps) {
           : 'None listed',
     },
     {
-      label: 'Current board (inferred)',
+      label: 'Current board',
       value:
         company.activeDirectors.length > 0
           ? String(company.activeDirectors.length)
           : '—',
       sub:
         company.activeDirectors.length > 0
-          ? company.activeDirectors.join(', ')
+          ? `${company.activeDirectors.join(', ')} (inferred)`
           : 'Not specified',
     },
     {
@@ -56,11 +56,11 @@ export function OverviewStats({ dataset }: OverviewStatsProps) {
       value: `${uniqueFilingCount} unique`,
       sub:
         rawFilingCount !== uniqueFilingCount
-          ? `${rawFilingCount} raw (${rawFilingCount - uniqueFilingCount} duplicate merged)`
+          ? `${rawFilingCount} raw (${rawFilingCount - uniqueFilingCount} dup merged)`
           : `${rawFilingCount} total record${rawFilingCount === 1 ? '' : 's'}`,
     },
     {
-      label: 'Latest financial year',
+      label: 'Latest FY',
       value: financialSummary.latestFinancialYear
         ? `FY ${financialSummary.latestFinancialYear}`
         : 'None',

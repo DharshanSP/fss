@@ -59,12 +59,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  min-height: 24px;
 }
 
 .kpi-label {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .kpi-fy {
