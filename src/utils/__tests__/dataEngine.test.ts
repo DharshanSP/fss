@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import rawFilingsText from '../../../public/filings.json?raw';
 import { describe, expect, it } from 'vitest';
 import {
   buildFinancialYearRange,
@@ -16,9 +15,7 @@ import { processFilingsDataset } from '../financials.ts';
 import { parseJsonSafely } from '../normalize.ts';
 
 function loadActualDataset(): unknown {
-  const filePath = resolve(process.cwd(), 'public', 'filings.json');
-  const rawText = readFileSync(filePath, 'utf-8');
-  const parsed = parseJsonSafely(rawText);
+  const parsed = parseJsonSafely(rawFilingsText);
   if (!parsed.ok) throw new Error(parsed.error);
   return parsed.data;
 }

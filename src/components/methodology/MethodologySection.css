@@ -1,0 +1,83 @@
+.pipeline-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.65rem;
+  padding: 0.9rem 1.15rem;
+  margin-bottom: 1rem;
+  background: var(--surface);
+}
+
+.pipeline-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pipeline-step__num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pipeline-step__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.pipeline-arrow {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-left: 0.1rem;
+}
+
+.methodology-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.9rem;
+}
+
+.methodology-card {
+  padding: 1.15rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.methodology-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.15rem;
+}
+
+.methodology-card__title {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.methodology-card__body {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.52;
+}
+
+@media (max-width: 560px) {
+  .pipeline-arrow {
+    display: none;
+  }
+}
