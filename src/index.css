@@ -73,6 +73,11 @@ html {
   scroll-padding-top: calc(var(--header-height) + 1.5rem);
   -webkit-text-size-adjust: 100%;
   overflow-x: clip;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -82,7 +87,7 @@ body {
   font-size: 15px;
   line-height: 1.55;
   color: var(--text-primary);
-  background-color: var(--bg);
+  background-color: #f4f8fd;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -181,6 +186,8 @@ code,
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
 }
 
 .app-main {
@@ -234,7 +241,9 @@ code,
 
 /* Shared surfaces & buttons */
 .card {
-  background: var(--surface);
+  background: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xs);

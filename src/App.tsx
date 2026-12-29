@@ -7,7 +7,9 @@ import { StateMessage } from './components/common/StateMessage.tsx';
 import { ExecutiveSummary } from './components/financials/ExecutiveSummary.tsx';
 import { FinancialCharts } from './components/financials/FinancialCharts.tsx';
 import { Footer } from './components/layout/Footer.tsx';
+import { GlowScrollIndicator } from './components/layout/GlowScrollIndicator.tsx';
 import { Header } from './components/layout/Header.tsx';
+import { InteractiveBackdrop } from './components/layout/InteractiveBackdrop.tsx';
 import { MethodologySection } from './components/methodology/MethodologySection.tsx';
 import { CompanyHero } from './components/overview/CompanyHero.tsx';
 import { OverviewStats } from './components/overview/OverviewStats.tsx';
@@ -34,6 +36,9 @@ export default function App() {
 
   return (
     <div id="top" className="app-shell">
+      <InteractiveBackdrop />
+      <GlowScrollIndicator />
+
       <a href="#main-content" className="skip-link">
         Skip to report content
       </a>

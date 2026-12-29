@@ -1,0 +1,87 @@
+.glow-scroll-track {
+  position: fixed;
+  top: calc(var(--header-height) + 10px);
+  bottom: 12px;
+  right: 5px;
+  width: 10px;
+  z-index: 95;
+  display: flex;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.glow-scroll-rail {
+  width: 4px;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(14, 36, 70, 0.06);
+  transition: background-color 0.2s ease, width 0.2s ease;
+}
+
+.glow-scroll-track:hover .glow-scroll-rail {
+  width: 6px;
+  background: rgba(14, 36, 70, 0.1);
+}
+
+.glow-scroll-thumb {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  min-height: 36px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3157c8 0%, #0f7d82 55%, #38bdf8 100%);
+  box-shadow:
+    0 0 8px rgba(49, 87, 200, 0.32),
+    0 0 14px rgba(15, 125, 130, 0.2);
+  transition:
+    width 0.18s ease,
+    box-shadow 0.24s ease,
+    filter 0.24s ease;
+  animation: glowScrollPulse 3.6s ease-in-out infinite;
+}
+
+.glow-scroll-track:hover .glow-scroll-thumb,
+.glow-scroll-track.is-scrolling .glow-scroll-thumb {
+  width: 7px;
+  filter: brightness(1.08);
+  box-shadow:
+    0 0 12px rgba(49, 87, 200, 0.52),
+    0 0 22px rgba(56, 189, 248, 0.45);
+}
+
+@keyframes glowScrollPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 8px rgba(49, 87, 200, 0.28),
+      0 0 14px rgba(15, 125, 130, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 11px rgba(49, 87, 200, 0.42),
+      0 0 18px rgba(56, 189, 248, 0.32);
+  }
+}
+
+@media (max-width: 640px) {
+  .glow-scroll-track {
+    right: 2px;
+    width: 6px;
+    pointer-events: none;
+  }
+  .glow-scroll-rail {
+    width: 3px;
+  }
+  .glow-scroll-thumb {
+    width: 4px;
+    min-height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-scroll-thumb {
+    animation: none;
+  }
+}
