@@ -8,7 +8,6 @@ import {
   Legend,
   Line,
   LineChart,
-  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -122,6 +121,14 @@ function FinancialTooltip({ active, payload, label }: CustomTooltipProps) {
   );
 }
 
+function formatFyAxisTick(val: string): string {
+  // Compact Indian FY label ("2016-17" -> "16-17") prevents crowding on 375px mobile.
+  if (typeof val === 'string' && /^\d{4}-\d{2}$/.test(val)) {
+    return val.slice(2);
+  }
+  return val;
+}
+
 function formatCroreTick(val: number): string {
   if (val === 0) return '₹0';
   return `₹${val.toFixed(val % 1 === 0 ? 0 : 1)}Cr`;
@@ -226,21 +233,27 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
               </div>
               <div className="chart-canvas" role="img" aria-label="Line chart showing annual revenue in crores across financial years with a break for missing FY 2020-21">
                 <ResponsiveContainer width="100%" height={290}>
-                  <LineChart data={chartData} margin={{ top: 14, right: 18, left: 4, bottom: 6 }}>
+                  <LineChart data={chartData} margin={{ top: 18, right: 18, left: 4, bottom: 6 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5e8ef" vertical={false} />
                     {missingYears.map((my) => (
-                      <ReferenceArea
-                        key={my}
-                        x1={my}
-                        x2={my}
-                        fill="#fdf5e7"
-                        fillOpacity={0.9}
-                        stroke="#f0d7a8"
-                        strokeDasharray="3 3"
+                      <ReferenceLine
+                        key={`gap-rev-${my}`}
+                        x={my}
+                        stroke="#D58B22"
+                        strokeWidth={2}
+                        strokeDasharray="4 4"
+                        label={{
+                          value: 'Gap',
+                          position: 'insideTop',
+                          fill: '#B87314',
+                          fontSize: 10,
+                          fontWeight: 700,
+                        }}
                       />
                     ))}
                     <XAxis
                       dataKey="fy"
+                      tickFormatter={formatFyAxisTick}
                       tick={{ fontSize: 12, fill: '#526077' }}
                       tickLine={false}
                       axisLine={{ stroke: '#cfd6e3' }}
@@ -289,8 +302,8 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
                 </ResponsiveContainer>
               </div>
               <figcaption className="chart-caption">
-                Red marker indicates a flagged ≥50% YoY revenue drop (FY 2023-24: ₹8.91 lakh); teal
-                marker indicates a revised filing (FY 2021-22: S1171).
+                Red marker indicates a flagged ≥50% YoY revenue drop; teal marker indicates a
+                revised filing.
               </figcaption>
             </figure>
 
@@ -307,21 +320,27 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
               </div>
               <div className="chart-canvas" role="img" aria-label="Bar chart showing annual net profit and loss in lakhs across financial years">
                 <ResponsiveContainer width="100%" height={290}>
-                  <BarChart data={chartData} margin={{ top: 14, right: 18, left: 4, bottom: 6 }}>
+                  <BarChart data={chartData} margin={{ top: 18, right: 18, left: 4, bottom: 6 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5e8ef" vertical={false} />
                     {missingYears.map((my) => (
-                      <ReferenceArea
-                        key={my}
-                        x1={my}
-                        x2={my}
-                        fill="#fdf5e7"
-                        fillOpacity={0.9}
-                        stroke="#f0d7a8"
-                        strokeDasharray="3 3"
+                      <ReferenceLine
+                        key={`gap-prof-${my}`}
+                        x={my}
+                        stroke="#D58B22"
+                        strokeWidth={2}
+                        strokeDasharray="4 4"
+                        label={{
+                          value: 'Gap',
+                          position: 'insideTop',
+                          fill: '#B87314',
+                          fontSize: 10,
+                          fontWeight: 700,
+                        }}
                       />
                     ))}
                     <XAxis
                       dataKey="fy"
+                      tickFormatter={formatFyAxisTick}
                       tick={{ fontSize: 12, fill: '#526077' }}
                       tickLine={false}
                       axisLine={{ stroke: '#cfd6e3' }}
@@ -359,8 +378,7 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
                 </ResponsiveContainer>
               </div>
               <figcaption className="chart-caption">
-                Green bars show net profit; red bars show net loss (FY 2016-17: -₹3.10 lakh; FY
-                2019-20: -₹22.60 lakh).
+                Green bars show net profit; red bars show net loss below the zero baseline.
               </figcaption>
             </figure>
           </div>
@@ -383,16 +401,25 @@ export function FinancialCharts({ financialYears }: FinancialChartsProps) {
                 <ComposedChart data={chartData} margin={{ top: 16, right: 16, left: 6, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e8ef" vertical={false} />
                   {missingYears.map((my) => (
-                    <ReferenceArea
-                      key={my}
-                      x1={my}
-                      x2={my}
-                      fill="#fdf5e7"
-                      fillOpacity={0.9}
+                    <ReferenceLine
+                      key={`gap-comb-${my}`}
+                      yAxisId="rev"
+                      x={my}
+                      stroke="#D58B22"
+                      strokeWidth={2}
+                      strokeDasharray="4 4"
+                      label={{
+                        value: 'Gap',
+                        position: 'insideTop',
+                        fill: '#B87314',
+                        fontSize: 10,
+                        fontWeight: 700,
+                      }}
                     />
                   ))}
                   <XAxis
                     dataKey="fy"
+                    tickFormatter={formatFyAxisTick}
                     tick={{ fontSize: 12, fill: '#526077' }}
                     tickLine={false}
                     axisLine={{ stroke: '#cfd6e3' }}
