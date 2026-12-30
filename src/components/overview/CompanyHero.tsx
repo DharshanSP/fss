@@ -1,86 +1,116 @@
 import {
   AlertTriangle,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  FileJson,
+  ArrowDown,
+  ArrowRight,
+  Check,
+  Download,
+  FileText,
+  Info,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
-import type { ProcessedDataset } from '../../types/filing.ts';
-import { formatInrCompact, formatPercentage } from '../../utils/formatters.ts';
+import type { AnomalySeverity, ProcessedDataset } from '../../types/filing.ts';
+import type { StoryBrief } from '../../utils/story.ts';
+import { formatInrCompact } from '../../utils/formatters.ts';
 import './CompanyHero.css';
 
 interface CompanyHeroProps {
   dataset: ProcessedDataset;
-  sourceLabel: string;
+  brief: StoryBrief;
+  onDownload: () => void;
+  downloaded: boolean;
 }
 
-export function CompanyHero({ dataset, sourceLabel }: CompanyHeroProps) {
-  const { company, financialSummary, issueCounts } = dataset;
-  if (!company) return null;
+type HealthTone = 'high' | 'medium' | 'positive';
 
-  const hasHighIssues = issueCounts.high > 0;
-  const hasMediumIssues = issueCounts.medium > 0;
+function buildHealth(counts: Record<AnomalySeverity, number> & { total: number }): {
+  tone: HealthTone;
+  headline: string;
+  sub: string;
+} {
+  const { high, medium, total } = counts;
 
-  // Dynamic 60-second executive takeaway (strictly computed from normalized dataset — zero hardcoded figures)
-  const storySegments: string[] = [];
-  if (company.incorporationDateDisplay) {
-    storySegments.push(
-      `Incorporated in ${company.incorporationDateIso?.slice(0, 4) ?? company.incorporationDateDisplay}`,
-    );
+  if (high > 0) {
+    return {
+      tone: 'high',
+      headline:
+        high === 1 ? '1 thing needs a closer look' : `${high} things need a closer look`,
+      sub: `All ${total} data notes`,
+    };
   }
-  if (
-    financialSummary.latestFinancialYear &&
-    financialSummary.latestRevenueInr !== null &&
-    financialSummary.latestProfitInr !== null
-  ) {
-    const revStr = formatInrCompact(financialSummary.latestRevenueInr);
-    const profStr = formatInrCompact(financialSummary.latestProfitInr);
-    const marginStr =
-      financialSummary.latestMarginPct !== null
-        ? ` (${formatPercentage(financialSummary.latestMarginPct)} margin)`
-        : '';
-    storySegments.push(
-      `the company reported ${revStr} revenue and ${profStr} profit${marginStr} in FY ${financialSummary.latestFinancialYear}`,
-    );
+  if (medium > 0) {
+    return {
+      tone: 'medium',
+      headline: medium === 1 ? '1 thing to be aware of' : `${medium} things to be aware of`,
+      sub: `All ${total} data notes`,
+    };
   }
-  const summaryLead =
-    storySegments.length > 0
-      ? `${storySegments.join(', ')}.`
-      : `Loaded ${dataset.rawFilingCount} filing record(s) from the source JSON.`;
+  if (total > 0) {
+    return {
+      tone: 'positive',
+      headline: 'No major data problems',
+      sub: `${total} note${total === 1 ? '' : 's'} for context`,
+    };
+  }
+  return {
+    tone: 'positive',
+    headline: 'No data problems found',
+    sub: 'See the data notes',
+  };
+}
 
-  const caveats: string[] = [];
-  if (financialSummary.missingFinancialYears.length > 0) {
-    caveats.push(
-      `FY ${financialSummary.missingFinancialYears.join(', ')} accounts ${financialSummary.missingFinancialYears.length === 1 ? 'is' : 'are'} missing`,
-    );
-  }
-  if (dataset.duplicateGroups.length > 0) {
-    caveats.push(
-      `${dataset.duplicateGroups.length} duplicate filing${dataset.duplicateGroups.length === 1 ? '' : 's'} deduplicated`,
-    );
-  }
-  const explicitRevisionsCount = dataset.revisionGroups.filter(
-    (g) => g.selectionMethod === 'explicit_revised_note',
-  ).length;
-  const unmarkedMultiCount = dataset.revisionGroups.filter(
-    (g) => g.selectionMethod !== 'explicit_revised_note',
-  ).length;
-  if (explicitRevisionsCount > 0) {
-    caveats.push(
-      `${explicitRevisionsCount} revised filing${explicitRevisionsCount === 1 ? '' : 's'} prioritized`,
-    );
-  }
-  if (unmarkedMultiCount > 0) {
-    caveats.push(
-      `${unmarkedMultiCount} FY${unmarkedMultiCount === 1 ? '' : 's'} with conflicting/multiple filings`,
-    );
-  }
-  if (hasHighIssues) {
-    caveats.push(
-      `${issueCounts.high} high-priority anomal${issueCounts.high === 1 ? 'y' : 'ies'} flagged for verification`,
-    );
-  }
+function HealthIcon({ tone }: { tone: HealthTone }) {
+  if (tone === 'high') return <ShieldAlert size={18} aria-hidden="true" />;
+  if (tone === 'medium') return <AlertTriangle size={18} aria-hidden="true" />;
+  return <ShieldCheck size={18} aria-hidden="true" />;
+}
+
+export function CompanyHero({
+  dataset,
+  brief,
+  onDownload,
+  downloaded,
+}: CompanyHeroProps) {
+  const { company, financialSummary: summary, issueCounts } = dataset;
+  const companyName = company?.name ?? 'Company story';
+  const health = buildHealth(issueCounts);
+
+  const capital = company?.initialCapitalInr ?? null;
+  const directors = company?.activeDirectors ?? [];
+  const hasAccounts = dataset.status === 'ready';
+
+  const filingWord = dataset.uniqueFilingCount === 1 ? 'filing' : 'filings';
+  const hasMergedDuplicates = dataset.rawFilingCount > dataset.uniqueFilingCount;
+
+  const facts = [
+    {
+      label: 'Incorporated',
+      value: company?.incorporationDateDisplay ?? 'Not stated',
+      sub: company?.incorporationDateDisplay
+        ? 'From the incorporation filing'
+        : 'Not in the filings',
+    },
+    {
+      label: 'Initial capital',
+      value: capital !== null ? formatInrCompact(capital) : 'Not stated',
+      sub: capital !== null ? 'At incorporation' : 'Not in the filings',
+    },
+    {
+      label: 'Board today',
+      value:
+        directors.length > 0
+          ? `${directors.length} director${directors.length === 1 ? '' : 's'}`
+          : 'Not stated',
+      sub: directors.length > 0 ? directors.join(', ') : 'No board changes found',
+    },
+    {
+      label: 'Latest accounts',
+      value: summary.latestFinancialYear ? `FY ${summary.latestFinancialYear}` : 'None yet',
+      sub: summary.latestFinancialYear
+        ? `${summary.reportedYearsCount} of ${summary.totalTimelineYearsCount} years have accounts`
+        : 'No accounts filings yet',
+    },
+  ];
 
   return (
     <section id="overview" className="hero-section">
@@ -88,78 +118,87 @@ export function CompanyHero({ dataset, sourceLabel }: CompanyHeroProps) {
         <div className="card hero-card">
           <div className="hero-top">
             <div className="hero-identity">
-              <div className="hero-meta-row">
-                {company.classification && (
-                  <span className="badge badge--neutral">
-                    <Building2 size={12} aria-hidden="true" />
-                    {company.classification}
-                  </span>
+              <div className="hero-tags">
+                {company?.classification && (
+                  <span className="badge badge--teal">{company.classification}</span>
                 )}
-                {company.incorporationDateDisplay && (
-                  <span className="hero-meta-item">
-                    <Calendar size={13} aria-hidden="true" />
-                    Incorporated {company.incorporationDateDisplay}
-                  </span>
-                )}
-                <span className="hero-meta-item">
-                  <FileJson size={13} aria-hidden="true" />
-                  <span className="mono">{sourceLabel}</span>
+                <span className="hero-meta">
+                  <FileText size={13} aria-hidden="true" />
+                  {dataset.uniqueFilingCount} unique {filingWord}
+                  {hasMergedDuplicates ? ` from ${dataset.rawFilingCount} records` : ''}
                 </span>
               </div>
 
-              <h1 className="hero-title">{company.name}</h1>
+              <h1 className="hero-name">{companyName}</h1>
 
-              {company.note && (
-                <p className="hero-disclaimer">
-                  Sample dataset note: {company.note}
+              {company?.note && (
+                <p className="hero-note">
+                  <Info size={13} aria-hidden="true" />
+                  <span>
+                    <strong>Sample data:</strong> {company.note}
+                  </span>
                 </p>
               )}
             </div>
 
-            <div className="hero-status">
-              <a
-                href="#data-quality"
-                className={`data-health-box ${
-                  hasHighIssues
-                    ? 'data-health-box--high'
-                    : hasMediumIssues
-                      ? 'data-health-box--medium'
-                      : 'data-health-box--ok'
-                }`}
-              >
-                <div className="data-health-box__icon" aria-hidden="true">
-                  {hasHighIssues && <ShieldAlert size={19} />}
-                  {!hasHighIssues && hasMediumIssues && <AlertTriangle size={19} />}
-                  {!hasHighIssues && !hasMediumIssues && <CheckCircle2 size={19} />}
-                </div>
-                <div className="data-health-box__text">
-                  <span className="data-health-box__label">Data quality check</span>
-                  <strong className="data-health-box__value">
-                    {hasHighIssues
-                      ? `${issueCounts.high} high-priority review${issueCounts.high === 1 ? '' : 's'}`
-                      : hasMediumIssues
-                        ? `${issueCounts.medium} warning${issueCounts.medium === 1 ? '' : 's'} noted`
-                        : 'No major issues found'}
-                  </strong>
-                  <span className="data-health-box__sub">
-                    {issueCounts.total} total audit note{issueCounts.total === 1 ? '' : 's'} →
-                  </span>
-                </div>
-              </a>
-            </div>
+            <a
+              href="#data-notes"
+              className={`health-box health-box--${health.tone}`}
+              aria-label={`Data check: ${health.headline}. Go to data notes.`}
+            >
+              <span className="health-box__icon">
+                <HealthIcon tone={health.tone} />
+              </span>
+              <span className="health-box__text">
+                <span className="health-box__label">Data check</span>
+                <strong className="health-box__headline">{health.headline}</strong>
+                <span className="health-box__sub">
+                  {health.sub}
+                  <ArrowRight size={12} aria-hidden="true" />
+                </span>
+              </span>
+            </a>
           </div>
 
-          <div className="hero-brief">
-            <span className="hero-brief__label">60-second brief</span>
-            <p className="hero-brief__text">
-              {summaryLead}{' '}
-              {caveats.length > 0 && (
-                <span className="hero-brief__caveats">
-                  Key data notes: {caveats.join(' · ')}.
-                </span>
-              )}
-            </p>
+          <div className="hero-story">
+            <p className="hero-story__label">The short version</p>
+            <p className="hero-story__lead break-anywhere">{brief.lead}</p>
+            {brief.context && (
+              <p className="hero-story__context break-anywhere">{brief.context}</p>
+            )}
           </div>
+
+          <div className="hero-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              onClick={onDownload}
+              aria-label="Download filings as JSON"
+            >
+              {downloaded ? (
+                <Check size={16} aria-hidden="true" />
+              ) : (
+                <Download size={16} aria-hidden="true" />
+              )}
+              {downloaded ? 'Downloaded' : 'Download filings (JSON)'}
+            </button>
+            <a href={hasAccounts ? '#numbers' : '#timeline'} className="btn btn-lg">
+              {hasAccounts ? 'See the numbers' : 'See the timeline'}
+              <ArrowDown size={15} aria-hidden="true" />
+            </a>
+          </div>
+
+          <dl className="hero-facts">
+            {facts.map((fact) => (
+              <div key={fact.label} className="hero-fact">
+                <dt>{fact.label}</dt>
+                <dd>
+                  <span className="hero-fact__value break-anywhere">{fact.value}</span>
+                  <span className="hero-fact__sub break-anywhere">{fact.sub}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
     </section>

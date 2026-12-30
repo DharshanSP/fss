@@ -1,8 +1,8 @@
 .glow-scroll-track {
   position: fixed;
-  top: calc(var(--header-height) + 10px);
-  bottom: 12px;
-  right: 6px;
+  top: calc(var(--header-height) + 12px);
+  bottom: 14px;
+  right: 5px;
   width: 12px;
   z-index: 95;
   display: flex;
@@ -15,14 +15,16 @@
   width: 5px;
   height: 100%;
   border-radius: 999px;
-  background: rgba(14, 36, 70, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(49, 87, 200, 0.08);
-  transition: background-color 0.2s ease, width 0.2s ease;
+  background: rgba(14, 36, 70, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(49, 87, 200, 0.09);
+  transition:
+    background-color 0.2s ease,
+    width 0.2s ease;
 }
 
 .glow-scroll-track:hover .glow-scroll-rail {
   width: 7px;
-  background: rgba(14, 36, 70, 0.12);
+  background: rgba(14, 36, 70, 0.11);
 }
 
 .glow-scroll-fill {
@@ -34,9 +36,9 @@
   border-radius: 999px;
   background: linear-gradient(180deg, #3157c8 0%, #0ea5e9 58%, #2dd4bf 100%);
   box-shadow:
-    0 0 10px rgba(49, 87, 200, 0.45),
-    0 0 20px rgba(14, 165, 233, 0.35),
-    0 0 30px rgba(45, 212, 191, 0.22);
+    0 0 10px rgba(49, 87, 200, 0.48),
+    0 0 20px rgba(14, 165, 233, 0.36),
+    0 0 30px rgba(45, 212, 191, 0.24);
   transition:
     width 0.18s ease,
     box-shadow 0.24s ease,
@@ -54,8 +56,8 @@
   border-radius: 50%;
   background: #67e8f9;
   box-shadow:
-    0 0 8px rgba(56, 189, 248, 0.9),
-    0 0 16px rgba(45, 212, 191, 0.75);
+    0 0 8px rgba(56, 189, 248, 0.95),
+    0 0 16px rgba(45, 212, 191, 0.8);
 }
 
 .glow-scroll-track:hover .glow-scroll-fill,
@@ -63,36 +65,36 @@
   width: 7px;
   filter: brightness(1.08);
   box-shadow:
-    0 0 14px rgba(49, 87, 200, 0.68),
-    0 0 28px rgba(14, 165, 233, 0.58),
-    0 0 42px rgba(45, 212, 191, 0.42);
+    0 0 14px rgba(49, 87, 200, 0.7),
+    0 0 28px rgba(14, 165, 233, 0.6),
+    0 0 42px rgba(45, 212, 191, 0.44);
 }
 
 .glow-scroll-track.is-complete .glow-scroll-fill {
   background: linear-gradient(180deg, #3157c8 0%, #0f7d82 50%, #2dd4bf 100%);
   box-shadow:
-    0 0 16px rgba(15, 125, 130, 0.65),
-    0 0 32px rgba(45, 212, 191, 0.58);
+    0 0 16px rgba(15, 125, 130, 0.68),
+    0 0 32px rgba(45, 212, 191, 0.6);
 }
 
 @keyframes glowScrollPulse {
   0%,
   100% {
     box-shadow:
-      0 0 10px rgba(49, 87, 200, 0.42),
-      0 0 20px rgba(14, 165, 233, 0.32);
+      0 0 10px rgba(49, 87, 200, 0.44),
+      0 0 20px rgba(14, 165, 233, 0.34);
   }
   50% {
     box-shadow:
-      0 0 14px rgba(49, 87, 200, 0.58),
-      0 0 26px rgba(56, 189, 248, 0.46),
-      0 0 36px rgba(45, 212, 191, 0.3);
+      0 0 14px rgba(49, 87, 200, 0.6),
+      0 0 26px rgba(56, 189, 248, 0.48),
+      0 0 36px rgba(45, 212, 191, 0.32);
   }
 }
 
 @media (max-width: 640px) {
   .glow-scroll-track {
-    right: 2px;
+    right: 1px;
     width: 6px;
     pointer-events: none;
   }

@@ -1,38 +1,79 @@
-import { useState } from 'react';
-import { FileCode2, RotateCcw } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Info } from 'lucide-react';
 import { DataQualityPanel } from './components/anomalies/DataQualityPanel.tsx';
-import { JsonPlaygroundModal } from './components/common/JsonPlaygroundModal.tsx';
 import { LoadingSkeleton } from './components/common/LoadingSkeleton.tsx';
 import { StateMessage } from './components/common/StateMessage.tsx';
-import { ExecutiveSummary } from './components/financials/ExecutiveSummary.tsx';
-import { FinancialCharts } from './components/financials/FinancialCharts.tsx';
 import { Footer } from './components/layout/Footer.tsx';
 import { GlowScrollIndicator } from './components/layout/GlowScrollIndicator.tsx';
 import { Header } from './components/layout/Header.tsx';
 import { InteractiveBackdrop } from './components/layout/InteractiveBackdrop.tsx';
 import { MethodologySection } from './components/methodology/MethodologySection.tsx';
+import { NumbersSection } from './components/numbers/NumbersSection.tsx';
 import { CompanyHero } from './components/overview/CompanyHero.tsx';
-import { OverviewStats } from './components/overview/OverviewStats.tsx';
-import { CompanyTimeline } from './components/timeline/CompanyTimeline.tsx';
+import { StoryTimeline } from './components/timeline/StoryTimeline.tsx';
 import { useFilingsData } from './hooks/useFilingsData.ts';
+import type { DatasetStatus } from './types/filing.ts';
+import { buildCompanyStory } from './utils/story.ts';
+
+type ErrorStatus = Exclude<DatasetStatus, 'ready' | 'no_accounts'>;
 
 export default function App() {
-  const {
-    isLoading,
-    sourceMode,
-    sourceLabel,
-    dataset,
-    rawText,
-    loadDefault,
-    loadCustomJsonText,
-    simulateMissingFile,
-  } = useFilingsData();
-
-  const [jsonModalOpen, setJsonModalOpen] = useState(false);
+  const { isLoading, sourceLabel, dataset, rawText, loadDefault } = useFilingsData();
+  const [downloaded, setDownloaded] = useState(false);
+  const downloadTimerRef = useRef<number | null>(null);
 
   const hasCompanyReport =
     dataset !== null &&
     (dataset.status === 'ready' || dataset.status === 'no_accounts');
+
+  const story = useMemo(
+    () => (dataset && hasCompanyReport ? buildCompanyStory(dataset) : null),
+    [dataset, hasCompanyReport],
+  );
+
+  const handleDownload = useCallback(() => {
+    if (!dataset) return;
+
+    const content =
+      rawText ||
+      JSON.stringify(
+        {
+          company: dataset.company?.name ?? '',
+          filings: dataset.normalizedFilings.map((filing) => filing.rawRecord),
+        },
+        null,
+        2,
+      );
+
+    const slug =
+      (dataset.company?.name ?? 'filings')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60) || 'filings';
+
+    const blob = new Blob([content], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${slug}-filings.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    setDownloaded(true);
+    if (downloadTimerRef.current !== null) {
+      window.clearTimeout(downloadTimerRef.current);
+    }
+    downloadTimerRef.current = window.setTimeout(() => {
+      setDownloaded(false);
+      downloadTimerRef.current = null;
+    }, 2200);
+  }, [dataset, rawText]);
+
+  const errorStatus: ErrorStatus | null =
+    dataset && !hasCompanyReport ? (dataset.status as ErrorStatus) : null;
 
   return (
     <div id="top" className="app-shell">
@@ -45,80 +86,68 @@ export default function App() {
 
       <Header
         hasData={hasCompanyReport}
-        highIssueCount={dataset?.issueCounts.high ?? 0}
-        totalIssueCount={dataset?.issueCounts.total ?? 0}
-        sourceMode={sourceMode}
-        onOpenJsonModal={() => setJsonModalOpen(true)}
+        hasNumbers={dataset?.status === 'ready'}
+        onDownload={handleDownload}
+        downloaded={downloaded}
       />
-
-      {sourceMode === 'custom' && (
-        <div className="source-banner" role="status">
-          <div className="container source-banner__inner">
-            <span className="source-banner__text">
-              <FileCode2 size={15} aria-hidden="true" />
-              Viewing custom test input: <strong className="mono">{sourceLabel}</strong>
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void loadDefault()}
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              Return to default filings.json
-            </button>
-          </div>
-        </div>
-      )}
 
       <main id="main-content" className="app-main">
         {isLoading && <LoadingSkeleton />}
 
-        {!isLoading && dataset && dataset.status !== 'ready' && (
+        {!isLoading && dataset && errorStatus && (
           <StateMessage
-            status={dataset.status}
+            status={errorStatus}
             companyName={dataset.company?.name}
             errors={dataset.errors}
             onRetryDefault={() => void loadDefault()}
-            onOpenPlayground={() => setJsonModalOpen(true)}
           />
         )}
 
-        {!isLoading && dataset && hasCompanyReport && (
+        {!isLoading && dataset && hasCompanyReport && story && (
           <>
-            <CompanyHero dataset={dataset} sourceLabel={sourceLabel} />
-            <OverviewStats dataset={dataset} />
+            <CompanyHero
+              dataset={dataset}
+              brief={story.brief}
+              onDownload={handleDownload}
+              downloaded={downloaded}
+            />
 
-            {dataset.status === 'ready' && (
-              <>
-                <ExecutiveSummary dataset={dataset} />
-                <FinancialCharts financialYears={dataset.financialYears} />
-              </>
+            {dataset.status === 'no_accounts' ? (
+              <section className="section section--tight">
+                <div className="container">
+                  <div className="card inline-notice" role="status">
+                    <span className="inline-notice__icon">
+                      <Info size={18} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2>No financial statements yet</h2>
+                      <p>
+                        This file has other filings, but no Accounts records — so there are
+                        no revenue or profit figures to show. The filings it does have are
+                        listed year by year below.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <NumbersSection dataset={dataset} />
             )}
 
-            <CompanyTimeline events={dataset.events} />
+            <StoryTimeline story={story} issues={dataset.issues} />
+
             <DataQualityPanel
               issues={dataset.issues}
               issueCounts={dataset.issueCounts}
+              filingCount={dataset.uniqueFilingCount}
             />
-            <MethodologySection />
+
+            <MethodologySection onDownload={handleDownload} />
           </>
         )}
       </main>
 
-      <Footer
-        note={dataset?.company?.note ?? null}
-        sourceLabel={sourceLabel}
-      />
-
-      <JsonPlaygroundModal
-        isOpen={jsonModalOpen}
-        initialText={rawText}
-        sourceLabel={sourceLabel}
-        onClose={() => setJsonModalOpen(false)}
-        onApplyJson={(text, label) => loadCustomJsonText(text, label)}
-        onResetDefault={() => void loadDefault()}
-        onSimulateMissing={simulateMissingFile}
-      />
+      <Footer note={dataset?.company?.note ?? null} sourceLabel={sourceLabel} />
     </div>
   );
 }

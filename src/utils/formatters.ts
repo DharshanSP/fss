@@ -167,6 +167,22 @@ export function formatPercentage(pct: number | null, options?: { signed?: boolea
   return `${prefix}${formatted}%`;
 }
 
+/**
+ * Short percentage for prose and headline figures:
+ * 12521.77 -> "12,522%" (optionally "+12,522%"), -98.6034 -> "-98.6%".
+ */
+export function formatPercentageShort(
+  pct: number | null,
+  options?: { signed?: boolean },
+): string {
+  if (pct === null || !Number.isFinite(pct)) return 'Not available';
+  const sign = pct < 0 ? '-' : options?.signed && pct > 0 ? '+' : '';
+  const abs = Math.abs(pct);
+  const rounded =
+    abs >= 100 ? Math.round(abs) : abs >= 10 ? Number(abs.toFixed(1)) : Number(abs.toFixed(2));
+  return `${sign}${indianIntegerFormatter.format(rounded)}%`;
+}
+
 export function formatOriginalAmount(amount: NormalizedAmount | null): string {
   if (!amount || amount.originalValue === null) return 'Not available';
   const valStr = formatIndianNumber(amount.originalValue, 2);

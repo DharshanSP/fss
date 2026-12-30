@@ -11,18 +11,16 @@ export function Footer({ note, sourceLabel }: FooterProps) {
       <div className="container site-footer__inner">
         <div className="footer-left">
           <p className="footer-brand">
-            <strong>FileSure</strong> · Company Story Intelligence View
+            <strong>FileSure</strong> · Company Story
           </p>
           <p className="footer-note">
             {note ??
-              'Figures are derived directly from the loaded filings JSON without invented master data or silent edits.'}
+              'Every figure comes straight from the filings JSON. Nothing is estimated, filled in or silently changed.'}
           </p>
         </div>
         <div className="footer-right">
           <span className="filing-chip">{sourceLabel}</span>
-          <span className="footer-meta">
-            All monetary values normalized to INR · Indian number formatting
-          </span>
+          <span className="footer-meta">Figures in INR · Indian number formatting</span>
         </div>
       </div>
     </footer>

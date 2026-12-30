@@ -449,10 +449,23 @@ function buildTimelineEvents(
   }
 
   const loanConflictFilingIds = new Set<string>();
+  const conflictingLoanByFilingKey = new Map<string, LoanRecordPair>();
   for (const loan of loans) {
     if (loan.hasChronologyConflict) {
-      if (loan.registeredFiling) loanConflictFilingIds.add(loan.registeredFiling.id);
-      if (loan.repaidFiling) loanConflictFilingIds.add(loan.repaidFiling.id);
+      if (loan.registeredFiling) {
+        loanConflictFilingIds.add(loan.registeredFiling.id);
+        conflictingLoanByFilingKey.set(
+          `${loan.registeredFiling.id}-${loan.registeredFiling.sourceIndex}`,
+          loan,
+        );
+      }
+      if (loan.repaidFiling) {
+        loanConflictFilingIds.add(loan.repaidFiling.id);
+        conflictingLoanByFilingKey.set(
+          `${loan.repaidFiling.id}-${loan.repaidFiling.sourceIndex}`,
+          loan,
+        );
+      }
     }
   }
 
@@ -546,7 +559,7 @@ function buildTimelineEvents(
       category = 'incorporation';
       title = 'Company incorporated';
       const dirs = f.directors?.join(' and ') ?? 'Not listed';
-      description = `Incorporated with initial capital of ${formatInrCompact(f.capital?.inr ?? null)} and founding directors ${dirs}.`;
+      description = `Incorporated with ${formatInrCompact(f.capital?.inr ?? null)} in initial capital. Founding directors: ${dirs}.`;
       details.push({
         label: 'Initial capital',
         value: formatInrExact(f.capital?.inr ?? null),
@@ -581,18 +594,17 @@ function buildTimelineEvents(
       }
     } else if (f.knownForm === 'Loan registered') {
       category = 'loan';
-      title = 'Loan registered';
-      description = `${formatInrCompact(f.loanAmount?.inr ?? null)} loan registered with ${f.lender ?? 'unspecified lender'}.${isConflict ? ' Chronology conflict detected with repayment record.' : ''}`;
-      details.push({ label: 'Lender', value: f.lender ?? 'Not specified' });
-      details.push({
-        label: 'Loan amount',
-        value: formatInrExact(f.loanAmount?.inr ?? null),
-      });
-    } else if (f.knownForm === 'Loan repaid') {
-      category = 'loan';
-      title = 'Loan repaid (date conflict)';
-      if (!isConflict) title = 'Loan repaid';
-      description = `${formatInrCompact(f.loanAmount?.inr ?? null)} loan repaid to ${f.lender ?? 'unspecified lender'}.${isConflict ? ' Repayment date precedes registration date (20 January 2020).' : ''}`;
+      title = isConflict ? 'Loan registered — date conflict' : 'Loan registered';
+      const pairedLoan = conflictingLoanByFilingKey.get(`${f.id}-${f.sourceIndex}`);
+      const repaidDate = pairedLoan?.repaidFiling?.filed.iso
+        ? formatDisplayDate(pairedLoan.repaidFiling.filed.iso, 'long')
+        : null;
+      const daysEarly = Math.abs(pairedLoan?.daysBetweenRegistrationAndRepayment ?? 0);
+      description = `${formatInrCompact(f.loanAmount?.inr ?? null)} loan registered with ${f.lender ?? 'unspecified lender'}.${
+        isConflict && repaidDate
+          ? ` Its repayment is recorded ${daysEarly} days earlier, on ${repaidDate} — one date is likely wrong.`
+          : ''
+      }`;
       details.push({ label: 'Lender', value: f.lender ?? 'Not specified' });
       details.push({
         label: 'Loan amount',
@@ -600,8 +612,36 @@ function buildTimelineEvents(
       });
       if (isConflict) {
         details.push({
-          label: 'Chronology conflict',
-          value: 'Recorded before loan registration date — requires source verification.',
+          label: 'Date conflict',
+          value: repaidDate
+            ? `Repayment recorded on ${repaidDate}, before this registration filing.`
+            : 'Repayment recorded before this registration filing.',
+        });
+      }
+    } else if (f.knownForm === 'Loan repaid') {
+      category = 'loan';
+      title = isConflict ? 'Loan repaid — date conflict' : 'Loan repaid';
+      const pairedLoan = conflictingLoanByFilingKey.get(`${f.id}-${f.sourceIndex}`);
+      const registeredDate = pairedLoan?.registeredFiling?.filed.iso
+        ? formatDisplayDate(pairedLoan.registeredFiling.filed.iso, 'long')
+        : null;
+      const daysEarly = Math.abs(pairedLoan?.daysBetweenRegistrationAndRepayment ?? 0);
+      description = `${formatInrCompact(f.loanAmount?.inr ?? null)} loan repaid to ${f.lender ?? 'unspecified lender'}.${
+        isConflict && registeredDate
+          ? ` This is ${daysEarly} days before its registration filing (${registeredDate}) — one date is likely wrong.`
+          : ''
+      }`;
+      details.push({ label: 'Lender', value: f.lender ?? 'Not specified' });
+      details.push({
+        label: 'Loan amount',
+        value: formatInrExact(f.loanAmount?.inr ?? null),
+      });
+      if (isConflict) {
+        details.push({
+          label: 'Date conflict',
+          value: registeredDate
+            ? `Repayment is dated before the registration filing on ${registeredDate}.`
+            : 'Repayment is dated before the registration filing.',
         });
       }
     } else if (f.knownForm === 'Director left') {

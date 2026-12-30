@@ -13,6 +13,7 @@ import {
   formatInrExact,
   formatOriginalAmount,
   formatPercentage,
+  formatPercentageShort,
   formatSignedInrCompact,
 } from './formatters.ts';
 
@@ -57,8 +58,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: `ISSUE-CONFLICT-ID-${group.filingId}`,
       code: 'CONFLICTING_DUPLICATE_ID',
-      title: `Conflicting records share filing ID ${group.filingId}`,
-      description: group.description,
+      title: `Two different filings share ID ${group.filingId}`,
+      description: `Filing ID ${group.filingId} appears ${group.sourceIndices.length} times, but the records do not match each other. One may have been overwritten or mislabelled.`,
       severity: 'high',
       category: 'validation',
       affectedFilingIds: [group.filingId],
@@ -70,9 +71,9 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       ],
       originalFilingExcerpt: `Source indices: ${group.sourceIndices.join(', ')}; Forms: ${group.forms.join(', ')}.`,
       detectionExplanation:
-        'Grouped filings by ID and compared deterministic normalized content fingerprints.',
+        'We grouped records by filing ID and compared their contents after standardising dates and amounts.',
       handlingDecision:
-        'Preserved all conflicting records without merging them; manual verification against the source MCA document is required.',
+        'We kept every conflicting record separate and did not merge or guess between them. Check the original MCA documents for this filing ID.',
       affectsFinancialCalculations: true,
     });
   }
@@ -86,8 +87,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: `ISSUE-DUPLICATE-${dup.filingId}`,
       code: 'DUPLICATE_FILING',
-      title: `Duplicate filing detected (${dup.filingId})`,
-      description: `${dup.form} filing ${dup.filingId}${dup.financialYear ? ` for FY ${dup.financialYear}` : ''} appears ${dup.allSourceIndices.length} times with identical normalized financial values.`,
+      title: `The same filing appears twice (${dup.filingId})`,
+      description: `Filing ${dup.filingId}${dup.financialYear ? ` for FY ${dup.financialYear}` : ''} appears ${dup.allSourceIndices.length} times with identical revenue and profit. Only the way the date is written differs.`,
       severity: 'medium',
       category: 'duplication',
       affectedFilingIds: [dup.filingId],
@@ -98,9 +99,9 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       ],
       originalFilingExcerpt: `Entry #${dup.canonicalSourceIndex + 1}: filed "${sampleFiling?.filed.original ?? 'missing'}", rev ${formatOriginalAmount(sampleFiling?.revenue ?? null)}, profit ${formatOriginalAmount(sampleFiling?.profit ?? null)}. Entry #${dup.duplicateSourceIndices[0] + 1}: filed "${extraFiling?.filed.original ?? 'missing'}", rev ${formatOriginalAmount(extraFiling?.revenue ?? null)}, profit ${formatOriginalAmount(extraFiling?.profit ?? null)}.`,
       detectionExplanation:
-        'Generated a deterministic fingerprint from normalized filing fields (using ISO dates and INR amounts) so formatting differences do not hide identical records.',
+        'We compared every filing after converting dates and amounts to the same format, and found two identical records.',
       handlingDecision:
-        'Counted once in all financial totals, charts, and growth calculations. Both original source entries are preserved for audit traceability.',
+        'We counted this year once so revenue and profit are not doubled. Both original entries are kept in the data for reference.',
       affectsFinancialCalculations: true,
       metadata: {
         duplicateCount: dup.allSourceIndices.length,
@@ -126,11 +127,11 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       id: `ISSUE-REVISED-${rev.financialYear}`,
       code: isExplicit ? 'REVISED_ACCOUNTS' : 'MULTIPLE_UNMARKED_ACCOUNTS',
       title: isExplicit
-        ? `Revised accounts filed for FY ${rev.financialYear}`
-        : `Multiple unmarked accounts filings for FY ${rev.financialYear}`,
+        ? `Accounts for FY ${rev.financialYear} were revised`
+        : `More than one accounts filing for FY ${rev.financialYear}`,
       description: isExplicit
-        ? `FY ${rev.financialYear} has an original Accounts filing (${cmp?.originalFilingId ?? rev.supersededFilingIds.join(', ')}) and a later filing explicitly marked "Revised" (${rev.selectedFilingId}).`
-        : `FY ${rev.financialYear} has multiple Accounts filings without an explicit "Revised" note. ${rev.selectedFilingId} is the latest by filing date.`,
+        ? `An original accounts filing (${cmp?.originalFilingId ?? rev.supersededFilingIds.join(', ')}) was replaced by a later filing marked "Revised" (${rev.selectedFilingId}). The revised figures are used in this story.`
+        : `FY ${rev.financialYear} has more than one accounts filing and none is marked "Revised". We used the latest filing (${rev.selectedFilingId}).`,
       severity: isExplicit ? 'informational' : 'medium',
       category: 'revision',
       affectedFilingIds: [rev.selectedFilingId, ...rev.supersededFilingIds],
@@ -145,11 +146,10 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         ? `${cmp.originalFilingId} (${cmp.originalFiledIso ?? 'n/a'}): Rev ${formatInrExact(cmp.originalRevenueInr)}, Profit ${formatInrExact(cmp.originalProfitInr)} → ${cmp.revisedFilingId} (${cmp.revisedFiledIso ?? 'n/a'}): Rev ${formatInrExact(cmp.revisedRevenueInr)}, Profit ${formatInrExact(cmp.revisedProfitInr)}.`
         : rev.selectionReason,
       detectionExplanation:
-        'Grouped deduplicated Accounts filings by financial year and applied explicit "Revised" note precedence, falling back to latest filing date only when unmarked.',
-      handlingDecision:
-        'Used the revised filing as the primary figure for FY ' +
-        rev.financialYear +
-        '. Retained the original filing for side-by-side comparison and never summed the two filings.',
+        'We checked whether a year had more than one accounts filing, and preferred a filing marked "Revised" when one existed.',
+      handlingDecision: isExplicit
+        ? `We used the revised filing (${rev.selectedFilingId}) for FY ${rev.financialYear} and kept the original for comparison. The two were never added together.`
+        : `We used the latest filing (${rev.selectedFilingId}) for FY ${rev.financialYear} and kept the earlier one for comparison. The two were never added together.`,
       affectsFinancialCalculations: true,
       metadata: {
         originalRevenueInr: cmp?.originalRevenueInr ?? null,
@@ -168,24 +168,21 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: `ISSUE-MISSING-FY-${fy.financialYear}`,
       code: 'MISSING_FINANCIAL_YEAR',
-      title: `Missing accounts filing for FY ${fy.financialYear}`,
-      description: `No Accounts filing exists in the dataset for FY ${fy.financialYear}, creating a gap in the financial timeline.`,
+      title: `No accounts filing for FY ${fy.financialYear}`,
+      description: `The file has no financial statement for FY ${fy.financialYear}, so this year is a gap in the timeline and charts.`,
       severity: 'medium',
       category: 'completeness',
       affectedFilingIds: [],
       affectedFinancialYears: [fy.financialYear],
-      factSummary: `FY ${fy.financialYear} falls between FY ${financialYears[0]?.financialYear ?? ''} and FY ${financialYears[financialYears.length - 1]?.financialYear ?? ''}, yet zero Accounts records are present.`,
+      factSummary: `FY ${fy.financialYear} falls between FY ${financialYears[0]?.financialYear ?? ''} and FY ${financialYears[financialYears.length - 1]?.financialYear ?? ''}, with no accounts record.`,
       possibleExplanations: [
-        'The filing may be omitted from this exported subset of MCA records.',
-        'The company may have filed late, received an extension, or had a pending compliance filing for that period.',
+        'The filing may be missing from this file, or it may have been filed late.',
+        'The company may have had an extension or a pending filing for that year.',
       ],
-      originalFilingExcerpt: `No Accounts record with financial_year = "${fy.financialYear}" found.`,
+      originalFilingExcerpt: `No accounts record with financial_year = "${fy.financialYear}" found.`,
       detectionExplanation:
-        'Generated the complete sequence of Indian financial years from incorporation/earliest accounts to the latest reported year and flagged years with no Accounts filing.',
-      handlingDecision:
-        'Kept FY ' +
-        fy.financialYear +
-        ' visible in the timeline and charts as a data gap. Did NOT interpolate values, treat it as zero revenue, or compute YoY growth across it.',
+        'We listed every financial year from incorporation to the latest accounts filing and looked for years with no accounts record.',
+      handlingDecision: `We left FY ${fy.financialYear} blank. We did not treat it as zero sales, estimate a figure, or calculate growth across the gap.`,
       affectsFinancialCalculations: true,
     });
   }
@@ -198,22 +195,22 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: `ISSUE-LOAN-CHRONO-${loan.repaidFiling.id}`,
       code: 'LOAN_CHRONOLOGY_CONFLICT',
-      title: `Loan repayment precedes registration (${loan.lender})`,
-      description: `The ${formatInrCompact(loan.amountInr)} loan from ${loan.lender} is marked repaid ${daysEarly} days before its recorded registration date.`,
+      title: `Loan marked repaid ${daysEarly} days before it was registered`,
+      description: `The ${formatInrCompact(loan.amountInr)} loan from ${loan.lender} has a repayment date of ${formatDisplayDate(loan.repaidFiling.filed.iso, 'long')}, but the registration filing is dated ${formatDisplayDate(loan.registeredFiling.filed.iso, 'long')}. One of the two dates is likely wrong.`,
       severity: 'high',
       category: 'chronology',
       affectedFilingIds: [loan.registeredFiling.id, loan.repaidFiling.id],
       affectedFinancialYears: [],
       factSummary: `Loan registered (${loan.registeredFiling.id}) is dated ${formatDisplayDate(loan.registeredFiling.filed.iso, 'long')}, whereas Loan repaid (${loan.repaidFiling.id}) for the same lender (${loan.lender}) and amount (${formatInrCompact(loan.amountInr)}) is dated ${formatDisplayDate(loan.repaidFiling.filed.iso, 'long')} — ${daysEarly} days earlier.`,
       possibleExplanations: [
-        'One of the two filing dates may have a transcription or year-entry error in the source record.',
-        'The two filings could theoretically refer to different loan facilities of identical amount from the same lender, without a charge ID to distinguish them.',
+        'One of the dates may have been entered with the wrong year in the source records.',
+        'They could be different loans of the same amount from the same lender — the data has no charge ID to tell them apart.',
       ],
       originalFilingExcerpt: `${loan.registeredFiling.id} ("Loan registered"): filed ${loan.registeredFiling.filed.original}, lender "${loan.lender}", amount_inr ${loan.registeredFiling.loanAmount?.originalValue ?? 'n/a'}. ${loan.repaidFiling.id} ("Loan repaid"): filed ${loan.repaidFiling.filed.original}, lender "${loan.lender}", amount_inr ${loan.repaidFiling.loanAmount?.originalValue ?? 'n/a'}.`,
       detectionExplanation:
-        'Matched "Loan registered" and "Loan repaid" filings by normalized lender name and INR amount, then compared normalized ISO filing dates.',
+        'We matched loan registration and repayment records by lender and amount, then compared their dates.',
       handlingDecision:
-        'Flagged prominently on both the timeline and data-quality panel without altering either date or assuming which record is wrong.',
+        'We showed both dates exactly as filed and flagged the conflict in the timeline and data notes. We did not change either date or guess which one is correct.',
       affectsFinancialCalculations: false,
       metadata: {
         daysEarly,
@@ -236,7 +233,7 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         id: `ISSUE-NEG-REV-${fy.financialYear}`,
         code: 'NEGATIVE_REVENUE',
         title: `Negative revenue reported in FY ${fy.financialYear}`,
-        description: `Accounts filing ${fy.selectedFiling.id} reports negative revenue of ${formatInrCompact(fy.revenueInr)}.`,
+        description: `The accounts filing (${fy.selectedFiling.id}) reports revenue of ${formatInrCompact(fy.revenueInr)}. Sales cannot normally be negative, so this needs checking.`,
         severity: 'high',
         category: 'financial_anomaly',
         affectedFilingIds: [fy.selectedFiling.id],
@@ -246,8 +243,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
           'Sign error during data entry or credit note adjustments exceeding gross sales.',
         ],
         originalFilingExcerpt: `${fy.selectedFiling.id}: revenue ${formatOriginalAmount(fy.selectedFiling.revenue)}, unit "${fy.originalUnit ?? 'missing'}".`,
-        detectionExplanation: 'Checked all normalized revenue values for amounts below zero.',
-        handlingDecision: 'Retained the reported figure and flagged for verification.',
+        detectionExplanation: 'We checked every reported revenue value for amounts below zero.',
+        handlingDecision: 'We kept the reported figure and flagged it for checking.',
         affectsFinancialCalculations: true,
       });
     }
@@ -271,26 +268,30 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         nextFy.yoyRevenueGrowthPct >= REVENUE_SURGE_ALERT_PCT;
 
       const explanations = [
-        'A genuine severe business contraction, partial-year shutdown, or major contract loss could reduce revenue sharply.',
-        `The reported unit ("${fy.originalUnit ?? 'unknown'}") may differ from the intended scale and warrants checking against the signed financial statement.`,
+        'Sales may really have fallen this sharply, though the steady profit margin makes that less likely.',
+        `The unit in the FY ${fy.financialYear} filing ("${fy.originalUnit ?? 'unknown'}") may be on the wrong scale — check it against the signed statement.`,
       ];
 
       if (marginStable) {
         explanations.push(
-          `Supporting observation (not a conclusion): profit margin stayed remarkably consistent (${formatPercentage(prevFy.profitMarginPct)} in FY ${prevFy.financialYear} vs ${formatPercentage(fy.profitMarginPct)} in FY ${fy.financialYear}).`,
+          `Profit margin barely moved (${formatPercentage(prevFy.profitMarginPct)} in FY ${prevFy.financialYear} to ${formatPercentage(fy.profitMarginPct)} in FY ${fy.financialYear}).`,
         );
       }
       if (possibleNext && nextFy) {
         explanations.push(
-          `Supporting observation: FY ${nextFy.financialYear} rebounds sharply to ${formatInrCompact(nextFy.revenueInr)} (${formatPercentage(nextFy.yoyRevenueGrowthPct, { signed: true })}).`,
+          `FY ${nextFy.financialYear} rebounds to ${formatInrCompact(nextFy.revenueInr)}, which also points to a one-year error.`,
         );
       }
+
+      const marginStableSentence = marginStable
+        ? ` Profit margin barely moved (${formatPercentage(prevFy.profitMarginPct)} to ${formatPercentage(fy.profitMarginPct)}), which is unusual when sales fall that sharply.`
+        : '';
 
       issues.push({
         id: `ISSUE-REV-DECLINE-${fy.financialYear}`,
         code: 'SUSPICIOUS_REVENUE_DECLINE',
-        title: `Sharp ${Math.abs(fy.yoyRevenueGrowthPct).toFixed(1)}% revenue drop in FY ${fy.financialYear}`,
-        description: `Reported revenue fell from ${formatInrCompact(prevFy.revenueInr)} in FY ${prevFy.financialYear} to ${formatInrCompact(fy.revenueInr)} in FY ${fy.financialYear} (${formatPercentage(fy.yoyRevenueGrowthPct, { signed: true })}).`,
+        title: `Revenue fell ${Math.abs(fy.yoyRevenueGrowthPct).toFixed(1)}% in FY ${fy.financialYear} — an unusual drop`,
+        description: `Reported revenue fell from ${formatInrCompact(prevFy.revenueInr)} in FY ${prevFy.financialYear} to ${formatInrCompact(fy.revenueInr)} in FY ${fy.financialYear}.${marginStableSentence}`,
         severity: 'high',
         category: 'financial_anomaly',
         affectedFilingIds: [prevFy.selectedFiling.id, fy.selectedFiling.id],
@@ -298,9 +299,9 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         factSummary: `Normalized revenue dropped by ${formatInrCompact(Math.abs(fy.yoyRevenueChangeInr ?? 0))} (${formatPercentage(fy.yoyRevenueGrowthPct, { signed: true })}) from FY ${prevFy.financialYear} (${formatInrCompact(prevFy.revenueInr)}, reported in ${prevFy.originalUnit}) to FY ${fy.financialYear} (${formatInrCompact(fy.revenueInr)}, reported in ${fy.originalUnit}). Profit also moved from ${formatInrCompact(prevFy.profitInr)} to ${formatInrCompact(fy.profitInr)}.`,
         possibleExplanations: explanations,
         originalFilingExcerpt: `${prevFy.selectedFiling.id} (FY ${prevFy.financialYear}): rev ${formatOriginalAmount(prevFy.selectedFiling.revenue)}, profit ${formatOriginalAmount(prevFy.selectedFiling.profit)}. ${fy.selectedFiling.id} (FY ${fy.financialYear}): rev ${formatOriginalAmount(fy.selectedFiling.revenue)}, profit ${formatOriginalAmount(fy.selectedFiling.profit)}.`,
-        detectionExplanation: `Compared consecutive normalized annual revenues and flagged declines of ${Math.abs(REVENUE_DECLINE_ALERT_PCT)}% or greater.`,
+        detectionExplanation: `We compared each year\u2019s revenue with the year before and flagged any fall of ${Math.abs(REVENUE_DECLINE_ALERT_PCT)}% or more.`,
         handlingDecision:
-          'Displayed the exact normalized figure as filed without altering the unit or value. Highlighted for verification against the original MCA accounts document.',
+          'We kept the figure exactly as filed and marked it for checking. We did not "correct" it or change its unit.',
         affectsFinancialCalculations: true,
         metadata: {
           previousRevenueInr: prevFy.revenueInr,
@@ -325,7 +326,9 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       issues.push({
         id: `ISSUE-REV-SURGE-${fy.financialYear}`,
         code: 'UNUSUAL_REVENUE_SURGE',
-        title: `Extreme revenue jump in FY ${fy.financialYear} (${formatPercentage(fy.yoyRevenueGrowthPct, { signed: true })})`,
+        title: priorDroppedSharply
+          ? `Revenue jumped ${formatPercentageShort(fy.yoyRevenueGrowthPct)} in FY ${fy.financialYear} — a rebound from a very low base`
+          : `Revenue jumped ${formatPercentageShort(fy.yoyRevenueGrowthPct)} in FY ${fy.financialYear} — check this is real growth`,
         description: `Reported revenue rose from ${formatInrCompact(prevFy.revenueInr)} in FY ${prevFy.financialYear} to ${formatInrCompact(fy.revenueInr)} in FY ${fy.financialYear}.`,
         severity: priorDroppedSharply ? 'high' : 'medium',
         category: 'financial_anomaly',
@@ -334,17 +337,17 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         factSummary: `Normalized revenue increased by ${formatSignedInrCompact(fy.yoyRevenueChangeInr)} (${formatPercentage(fy.yoyRevenueGrowthPct, { signed: true })}) versus FY ${prevFy.financialYear}.`,
         possibleExplanations: priorDroppedSharply
           ? [
-              `This apparent surge is mathematically driven by the unusually small FY ${prevFy.financialYear} baseline (${formatInrCompact(prevFy.revenueInr)}).`,
-              'If the prior year figure is verified to be a unit or reporting anomaly, the true growth rate would differ dramatically.',
+              `Almost all of this jump comes from how small the FY ${prevFy.financialYear} figure is (${formatInrCompact(prevFy.revenueInr)}).`,
+              'If that earlier figure turns out to be a unit or data error, the real growth rate would look very different.',
             ]
           : [
-              'Major business expansion, acquisition, or low prior-year base effect.',
-              'Possible unit discrepancy in either the current or prior year filing.',
+              'A major expansion, acquisition, or a very low prior-year base could explain this.',
+              'A unit may be wrong in either the current or the earlier filing.',
             ],
         originalFilingExcerpt: `${prevFy.selectedFiling.id} (FY ${prevFy.financialYear}): rev ${formatOriginalAmount(prevFy.selectedFiling.revenue)}. ${fy.selectedFiling.id} (FY ${fy.financialYear}): rev ${formatOriginalAmount(fy.selectedFiling.revenue)}.`,
-        detectionExplanation: `Compared consecutive normalized annual revenues and flagged increases of ${REVENUE_SURGE_ALERT_PCT}% or greater.`,
+        detectionExplanation: `We compared each year\u2019s revenue with the year before and flagged any rise of ${REVENUE_SURGE_ALERT_PCT.toLocaleString('en-IN')}% or more.`,
         handlingDecision:
-          'Retained reported figures as filed; flagged alongside the prior-year comparison so headline growth is not misread without context.',
+          'We showed the filed figures, but flagged the growth rate so it is not read as ordinary sales growth.',
         affectsFinancialCalculations: true,
         metadata: {
           previousRevenueInr: prevFy.revenueInr,
@@ -367,19 +370,19 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         issues.push({
           id: `ISSUE-MARGIN-SWING-${fy.financialYear}`,
           code: 'UNUSUAL_MARGIN_SWING',
-          title: `Large profit margin swing in FY ${fy.financialYear}`,
-          description: `Profit margin moved by ${marginSwingPp > 0 ? '+' : ''}${marginSwingPp.toFixed(2)} percentage points (from ${formatPercentage(prevFy.profitMarginPct)} to ${formatPercentage(fy.profitMarginPct)}).`,
+          title: `Profit margin swung sharply in FY ${fy.financialYear}`,
+          description: `Profit margin moved from ${formatPercentage(prevFy.profitMarginPct)} in FY ${prevFy.financialYear} to ${formatPercentage(fy.profitMarginPct)} in FY ${fy.financialYear} — a change of ${Math.abs(marginSwingPp).toFixed(2)} percentage points.`,
           severity: 'medium',
           category: 'financial_anomaly',
           affectedFilingIds: [prevFy.selectedFiling.id, fy.selectedFiling.id],
           affectedFinancialYears: [prevFy.financialYear, fy.financialYear],
           factSummary: `Margin shifted from ${formatPercentage(prevFy.profitMarginPct)} in FY ${prevFy.financialYear} to ${formatPercentage(fy.profitMarginPct)} in FY ${fy.financialYear}.`,
           possibleExplanations: [
-            'One-time income, exceptional write-offs, restructuring costs, or major operating leverage change.',
+            'One-off income, a write-off, restructuring costs, or a big change in operating costs could cause this.',
           ],
           originalFilingExcerpt: `${prevFy.selectedFiling.id}: profit ${formatOriginalAmount(prevFy.selectedFiling.profit)} / rev ${formatOriginalAmount(prevFy.selectedFiling.revenue)}. ${fy.selectedFiling.id}: profit ${formatOriginalAmount(fy.selectedFiling.profit)} / rev ${formatOriginalAmount(fy.selectedFiling.revenue)}.`,
-          detectionExplanation: `Flagged consecutive-year profit margin swings of ${MARGIN_SWING_ALERT_PP} percentage points or more.`,
-          handlingDecision: 'Displayed exact calculated margins and flagged for analyst review.',
+          detectionExplanation: `We flagged margin changes of ${MARGIN_SWING_ALERT_PP} percentage points or more between back-to-back years.`,
+          handlingDecision: 'We showed the calculated margin and flagged it for a closer look.',
           affectsFinancialCalculations: false,
         });
       }
@@ -396,21 +399,21 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       issues.push({
         id: `ISSUE-PARTIAL-BASE-${fy.financialYear}`,
         code: 'PARTIAL_YEAR_BASELINE',
-        title: `Early-stage baseline effect in FY ${fy.financialYear}`,
-        description: `FY ${fy.financialYear} revenue growth (${formatPercentage(fy.yoyRevenueGrowthPct, { signed: true })}) compares a full year against the company's partial first year (${prevFy.financialYear}).`,
+        title: 'First year was only a partial year',
+        description: `The company was incorporated on ${formatDisplayDate(incorporationDateIso, 'long')}, so FY ${prevFy.financialYear} covers less than a full year. The ${formatPercentage(fy.yoyRevenueGrowthPct)} revenue growth in FY ${fy.financialYear} largely reflects that short first year.`,
         severity: 'informational',
         category: 'context',
         affectedFilingIds: [prevFy.selectedFiling.id, fy.selectedFiling.id],
         affectedFinancialYears: [prevFy.financialYear, fy.financialYear],
         factSummary: `The company was incorporated on ${formatDisplayDate(incorporationDateIso, 'long')}, so FY ${prevFy.financialYear} covered less than a full 12-month operating period. Revenue grew from ${formatInrCompact(prevFy.revenueInr)} to ${formatInrCompact(fy.revenueInr)}.`,
         possibleExplanations: [
-          'First full year of operations naturally shows a high percentage jump over a shorter initial launch period.',
+          'A first full year naturally looks much bigger when compared with a part-year start.',
         ],
         originalFilingExcerpt: `${prevFy.selectedFiling.id} (FY ${prevFy.financialYear}): ${formatOriginalAmount(prevFy.selectedFiling.revenue)} → ${fy.selectedFiling.id} (FY ${fy.financialYear}): ${formatOriginalAmount(fy.selectedFiling.revenue)}.`,
         detectionExplanation:
-          'Checked whether the prior financial year coincided with a mid-year incorporation date before treating early growth as suspicious.',
+          'We checked the incorporation date before treating very high early growth as unusual.',
         handlingDecision:
-          'Retained the YoY growth figure with an informational note so readers interpret early-stage scaling accurately.',
+          'We kept the growth figure and added this note so it is read correctly.',
         affectsFinancialCalculations: false,
       });
     }
@@ -420,8 +423,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       issues.push({
         id: `ISSUE-NEG-PROFIT-${fy.financialYear}`,
         code: 'NEGATIVE_PROFIT',
-        title: `Net loss reported in FY ${fy.financialYear}`,
-        description: `The company reported a net loss of ${formatInrCompact(Math.abs(fy.profitInr))} on revenue of ${formatInrCompact(fy.revenueInr)} (margin ${formatPercentage(fy.profitMarginPct)}).`,
+        title: `A net loss was reported in FY ${fy.financialYear}`,
+        description: `The company reported a loss of ${formatInrCompact(Math.abs(fy.profitInr))} on revenue of ${formatInrCompact(fy.revenueInr)}. A loss is a business result, not a data error.`,
         severity: 'informational',
         category: 'context',
         affectedFilingIds: [fy.selectedFiling.id],
@@ -429,13 +432,13 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         factSummary: `Reported profit is ${formatInrCompact(fy.profitInr)} (${formatInrExact(fy.profitInr)}) for FY ${fy.financialYear}.`,
         possibleExplanations: [
           fy.isPartialYear
-            ? 'Initial startup and incorporation expenses often lead to a net loss in the first partial operating year.'
-            : 'Lower revenue, higher operating costs, or external macroeconomic disruptions (e.g., FY 2019–20 late-year slowdown) can result in a net loss.',
+            ? 'Startup and incorporation costs often produce a loss in a first partial year.'
+            : 'Lower sales, higher costs, or a difficult year can produce a loss.',
         ],
         originalFilingExcerpt: `${fy.selectedFiling.id} (FY ${fy.financialYear}): revenue ${formatOriginalAmount(fy.selectedFiling.revenue)}, profit ${formatOriginalAmount(fy.selectedFiling.profit)}.`,
-        detectionExplanation: 'Identified Accounts filings with normalized profit below zero.',
+        detectionExplanation: 'We looked for accounts filings where profit was below zero.',
         handlingDecision:
-          'Displayed clearly as a negative profit on summary cards and charts. Note: a reported loss is a normal financial outcome, not a data error.',
+          'We show the loss clearly on the cards and charts. It is not an error and has not been adjusted.',
         affectsFinancialCalculations: false,
       });
     }
@@ -452,8 +455,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: 'ISSUE-DATE-FORMAT-INCONSISTENT',
       code: 'INCONSISTENT_DATE_FORMATS',
-      title: 'Inconsistent date formats across filings',
-      description: `The source dataset mixes ISO dates (YYYY-MM-DD) with slash-separated dates (DD/MM/YYYY) across ${nonIsoFilings.length} filing record(s).`,
+      title: 'Dates are written in two different formats',
+      description: `${nonIsoFilings.length} filing${nonIsoFilings.length === 1 ? '' : 's'} use DD/MM/YYYY while the rest use YYYY-MM-DD.`,
       severity: 'low',
       category: 'formatting',
       affectedFilingIds: Array.from(new Set(nonIsoFilings.map((f) => f.id))),
@@ -462,15 +465,15 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       ),
       factSummary: `Non-ISO filing dates found: ${nonIsoFilings.map((f) => `${f.id} ("${f.filed.original}" → "${f.filed.iso}")`).join(', ')}.`,
       possibleExplanations: [
-        'Different source forms or manual data entry pipelines often emit dates in locale-specific DD/MM/YYYY format.',
+        'Different source forms or manual data entry can produce dates in two formats.',
       ],
       originalFilingExcerpt: nonIsoFilings
         .map((f) => `${f.id} [entry #${f.sourceIndex + 1}]: filed "${f.filed.original}"`)
         .join('; '),
       detectionExplanation:
-        'Parsed every filing date with strict calendar validation and recorded its original format classification.',
+        'We read every date strictly and recorded which format each one used.',
       handlingDecision:
-        'Normalized all valid dates internally to ISO YYYY-MM-DD for chronological sorting and duplicate matching while keeping the original strings.',
+        'We converted valid dates to one standard order for sorting and matching. The original text is kept.',
       affectsFinancialCalculations: false,
     });
   }
@@ -486,8 +489,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: 'ISSUE-MIXED-UNITS',
       code: 'MIXED_FINANCIAL_UNITS',
-      title: `Mixed reporting units used (${distinctUnits.join(', ')})`,
-      description: `Accounts filings report figures in ${distinctUnits.length} different units (${distinctUnits.join(', ')}), making raw comparison unsafe without conversion.`,
+      title: 'Financial figures use different units across years',
+      description: `Accounts filings switch between ${distinctUnits.join(', ')}. The raw numbers cannot be compared directly until they are converted to the same unit.`,
       severity: 'low',
       category: 'formatting',
       affectedFilingIds: uniqueAccounts.map((f) => f.id),
@@ -501,12 +504,12 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         )
         .join(', '),
       possibleExplanations: [
-        'As companies grow, statutory financial reporting commonly shifts from exact rupees to lakhs or crores.',
+        'Companies often switch from reporting in exact rupees to lakhs or crores as they grow.',
       ],
       originalFilingExcerpt: `Units detected across Accounts filings: ${distinctUnits.join(', ')}.`,
-      detectionExplanation: 'Inspected the "unit" field across all unique Accounts filings.',
+      detectionExplanation: 'We checked the "unit" field on every accounts filing.',
       handlingDecision:
-        'Converted every monetary value to INR (1 lakh = 1,00,000 INR; 1 crore = 1,00,00,000 INR) before performing any calculation or comparison.',
+        'We converted every amount to rupees (1 lakh = 1,00,000; 1 crore = 1,00,00,000) before any comparison or calculation.',
       affectsFinancialCalculations: true,
     });
   }
@@ -517,8 +520,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: 'ISSUE-INVALID-DATES',
       code: 'INVALID_DATES',
-      title: `${invalidDateFilings.length} filing(s) have invalid or missing dates`,
-      description: 'One or more records could not be parsed as a valid calendar date in YYYY-MM-DD or DD/MM/YYYY format.',
+      title: `${invalidDateFilings.length} filing${invalidDateFilings.length === 1 ? '' : 's'} with an invalid or missing date`,
+      description: 'These records do not have a readable calendar date in YYYY-MM-DD or DD/MM/YYYY format.',
       severity: 'high',
       category: 'validation',
       affectedFilingIds: invalidDateFilings.map((f) => f.id),
@@ -528,14 +531,14 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       factSummary: invalidDateFilings
         .map((f) => `${f.id}: "${f.filed.original ?? 'missing'}" (${f.filed.error ?? 'invalid'})`)
         .join('; '),
-      possibleExplanations: ['Typographical error or unsupported date format in the input JSON.'],
+      possibleExplanations: ['A typo or an unsupported date format in the source file.'],
       originalFilingExcerpt: invalidDateFilings
         .map((f) => `${f.id}: filed "${f.filed.original ?? 'missing'}"`)
         .join('; '),
       detectionExplanation:
-        'Validated each date against real Gregorian calendar rules (including leap years).',
+        'We checked each date against the real calendar, including leap years.',
       handlingDecision:
-        'Kept affected records visible with "Unknown date" without crashing or fabricating dates.',
+        'We kept these records visible as "Unknown date" without guessing a date.',
       affectsFinancialCalculations: false,
     });
   }
@@ -556,9 +559,9 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
       id: 'ISSUE-INVALID-ACCOUNTS-VALUES',
       code: hasUnitIssue ? 'UNKNOWN_OR_MISSING_UNIT' : 'MISSING_FINANCIAL_VALUES',
       title: hasUnitIssue
-        ? 'Accounts filing(s) with missing or unknown unit'
-        : 'Accounts filing(s) with missing or invalid values',
-      description: `${badAmountFilings.length} Accounts filing(s) contain missing/invalid numeric figures or unrecognized units.`,
+        ? 'An accounts filing is missing a valid unit'
+        : 'An accounts filing has missing or invalid figures',
+      description: `${badAmountFilings.length} accounts filing${badAmountFilings.length === 1 ? '' : 's'} are missing numbers or use a unit other than rupees, lakhs or crores.`,
       severity: 'high',
       category: 'validation',
       affectedFilingIds: badAmountFilings.map((f) => f.id),
@@ -573,7 +576,7 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
               .join(', ')}`,
         )
         .join('; '),
-      possibleExplanations: ['Incomplete export or non-standard unit label in the source dataset.'],
+      possibleExplanations: ['An incomplete record or a non-standard unit name in the source file.'],
       originalFilingExcerpt: badAmountFilings
         .map(
           (f) =>
@@ -581,9 +584,9 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         )
         .join('; '),
       detectionExplanation:
-        'Checked that every Accounts filing supplies finite numeric values and a known unit (rupees, lakhs, or crores).',
+        'We checked that every accounts filing has a number and a unit we recognise (rupees, lakhs or crores).',
       handlingDecision:
-        'Stored invalid/unknown values as null — never coerced to zero — and excluded them from numeric calculations.',
+        'We stored those figures as blank — never as zero — and left them out of the calculations.',
       affectsFinancialCalculations: true,
     });
   }
@@ -617,10 +620,8 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: 'ISSUE-MISSING-ANNUAL-RETURNS',
       code: 'SPARSE_ANNUAL_RETURNS',
-      title: `Annual returns absent for ${yearsMissingAnnualReturn.length} of ${financialYears.length} financial years`,
-      description: `The dataset includes Annual return filings for only ${yearsWithAnnualReturn.length} financial years (${yearsWithAnnualReturn
-        .map((fy) => fy.financialYear)
-        .join(', ')}).`,
+      title: `Annual returns are present for only ${yearsWithAnnualReturn.length} of ${financialYears.length} years`,
+      description: `Annual return filings exist for ${yearsWithAnnualReturn.map((fy) => `FY ${fy.financialYear}`).join(', ')} only.`,
       severity: 'informational',
       category: 'completeness',
       affectedFilingIds: [],
@@ -630,16 +631,16 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
         ...shareholderTransitions,
       ].join(' '),
       possibleExplanations: [
-        'This sample export may intentionally omit routine filings; absence here does not prove non-filing with the MCA.',
+        'This file may not include every routine filing. A missing return here does not prove the company did not file it.',
       ],
       originalFilingExcerpt: `Present Annual returns: ${financialYears
         .filter((fy) => fy.annualReturnFiling)
         .map((fy) => `${fy.annualReturnFiling!.id} (${fy.financialYear})`)
         .join(', ')}.`,
       detectionExplanation:
-        'Cross-checked Annual return filings against the full financial year range.',
+        'We checked every financial year for an annual return filing.',
       handlingDecision:
-        'Only displayed confirmed shareholder counts from present filings without assuming unchanged counts in missing years.',
+        'We show shareholder counts only where a filing exists. We do not assume the count stayed the same in other years.',
       affectsFinancialCalculations: false,
     });
   }
@@ -649,17 +650,17 @@ export function detectAnomalies(input: AnomalyDetectionInput): DataQualityIssue[
     issues.push({
       id: 'ISSUE-SCHEMA-WARNINGS',
       code: 'SCHEMA_WARNINGS',
-      title: `${schemaWarnings.length} malformed filing entr${schemaWarnings.length === 1 ? 'y' : 'ies'} skipped`,
-      description: 'Some entries in the filings array did not conform to the expected object format.',
+      title: `${schemaWarnings.length} unreadable filing entr${schemaWarnings.length === 1 ? 'y was' : 'ies were'} skipped`,
+      description: 'Some entries in the filings list could not be read as filing records.',
       severity: 'medium',
       category: 'validation',
       affectedFilingIds: [],
       affectedFinancialYears: [],
       factSummary: schemaWarnings.join(' '),
-      possibleExplanations: ['Corrupted or partially exported JSON rows.'],
+      possibleExplanations: ['A damaged or incomplete export in the source file.'],
       originalFilingExcerpt: schemaWarnings.join(' | '),
-      detectionExplanation: 'Validated each element of the raw filings array before normalization.',
-      handlingDecision: 'Skipped non-object entries safely so valid filings could still render.',
+      detectionExplanation: 'We checked each item in the filings list before reading it.',
+      handlingDecision: 'We skipped only the unreadable entries; all valid filings are still shown.',
       affectsFinancialCalculations: false,
     });
   }

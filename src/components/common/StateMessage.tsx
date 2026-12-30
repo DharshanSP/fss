@@ -1,13 +1,12 @@
-import { AlertCircle, FileQuestion, FolderOpen, RotateCcw, Upload } from 'lucide-react';
+import { AlertCircle, FileQuestion, FolderOpen, RotateCcw } from 'lucide-react';
 import type { DatasetStatus } from '../../types/filing.ts';
 import './StateMessage.css';
 
 interface StateMessageProps {
-  status: Exclude<DatasetStatus, 'ready'>;
+  status: Exclude<DatasetStatus, 'ready' | 'no_accounts'>;
   companyName?: string | null;
   errors: string[];
   onRetryDefault: () => void;
-  onOpenPlayground: () => void;
 }
 
 export function StateMessage({
@@ -15,47 +14,40 @@ export function StateMessage({
   companyName,
   errors,
   onRetryDefault,
-  onOpenPlayground,
 }: StateMessageProps) {
-  const isError =
-    status === 'missing' || status === 'invalid_json' || status === 'invalid_schema';
+  const isEmpty = status === 'empty_filings';
 
-  let title = 'Unable to load filings';
-  let description =
-    'The application could not process the supplied dataset. Check the details below and try again.';
+  let title = 'We could not load the filings';
+  let description = 'Something went wrong while reading the filings file. No figures were guessed.';
 
   if (status === 'missing') {
-    title = 'Filings file not found';
+    title = 'We could not find the filings file';
     description =
-      'The source JSON file is missing or could not be fetched. Restore public/filings.json or load a custom JSON file to inspect it.';
+      'public/filings.json did not load. Check that the file is in place, then try again.';
   } else if (status === 'invalid_json') {
-    title = 'Invalid JSON syntax';
+    title = 'This filings file is not valid JSON';
     description =
-      'The provided text could not be parsed as valid JSON. No figures were guessed or replaced with defaults.';
+      'We could not read the file, so no figures are shown. Nothing was guessed or replaced with defaults.';
   } else if (status === 'invalid_schema') {
-    title = 'Unexpected JSON structure';
+    title = 'This file is not in the expected format';
     description =
-      'Expected an object containing a non-empty "company" string and a "filings" array.';
+      'The file should be an object with a company name and a list of filings. Check the details below.';
   } else if (status === 'empty_filings') {
-    title = `No filings recorded${companyName ? ` for ${companyName}` : ''}`;
+    title = `No filings yet${companyName ? ` for ${companyName}` : ''}`;
     description =
-      'The JSON loaded successfully, but the "filings" array is empty. Add filing records to view financial trends and company events.';
-  } else if (status === 'no_accounts') {
-    title = 'No financial accounts available';
-    description =
-      'Non-financial filings were processed below, but no Accounts records are present to plot revenue, profit, or margins.';
+      'The file has a company name but no filings in the list. Add at least one filing to see the company story.';
   }
 
   return (
     <div className="container state-section">
       <div
-        className={`card state-card ${isError ? 'state-card--error' : 'state-card--empty'}`}
-        role={isError ? 'alert' : 'status'}
+        className={`card state-card ${isEmpty ? 'state-card--empty' : 'state-card--error'}`}
+        role={isEmpty ? 'status' : 'alert'}
       >
-        <div className={`state-icon ${isError ? 'state-icon--error' : 'state-icon--empty'}`}>
-          {isError && status === 'missing' && <FileQuestion size={26} aria-hidden="true" />}
-          {isError && status !== 'missing' && <AlertCircle size={26} aria-hidden="true" />}
-          {!isError && <FolderOpen size={26} aria-hidden="true" />}
+        <div className={`state-icon ${isEmpty ? 'state-icon--empty' : 'state-icon--error'}`}>
+          {status === 'missing' && <FileQuestion size={26} aria-hidden="true" />}
+          {isEmpty && <FolderOpen size={26} aria-hidden="true" />}
+          {!isEmpty && status !== 'missing' && <AlertCircle size={26} aria-hidden="true" />}
         </div>
 
         <h2 className="state-title">{title}</h2>
@@ -64,7 +56,7 @@ export function StateMessage({
         {errors.length > 0 && (
           <ul className="state-error-list">
             {errors.map((err, idx) => (
-              <li key={idx} className="mono">
+              <li key={idx} className="mono break-anywhere">
                 {err}
               </li>
             ))}
@@ -72,15 +64,15 @@ export function StateMessage({
         )}
 
         <div className="state-actions">
-          <button type="button" className="btn btn-primary" onClick={onRetryDefault}>
+          <button type="button" className="btn btn-primary btn-lg" onClick={onRetryDefault}>
             <RotateCcw size={15} aria-hidden="true" />
-            Load default dataset
-          </button>
-          <button type="button" className="btn" onClick={onOpenPlayground}>
-            <Upload size={15} aria-hidden="true" />
-            Inspect or test JSON
+            Try again
           </button>
         </div>
+
+        <p className="state-hint">
+          This page reads <code>public/filings.json</code>.
+        </p>
       </div>
     </div>
   );

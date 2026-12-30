@@ -18,23 +18,23 @@ const SEVERITY_CONFIG: Record<
   { label: string; shortLabel: string; className: string }
 > = {
   high: {
-    label: 'Critical · High',
+    label: 'High priority',
     shortLabel: 'High',
     className: 'badge badge--high',
   },
   medium: {
-    label: 'Warning · Medium',
+    label: 'Medium priority',
     shortLabel: 'Medium',
     className: 'badge badge--medium',
   },
   low: {
-    label: 'Format · Low',
+    label: 'Low priority',
     shortLabel: 'Low',
     className: 'badge badge--low',
   },
   informational: {
-    label: 'Informational',
-    shortLabel: 'Info',
+    label: 'For context',
+    shortLabel: 'Note',
     className: 'badge badge--informational',
   },
 };
