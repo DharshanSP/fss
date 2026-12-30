@@ -1,12 +1,15 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownRight,
+  ArrowRight,
   ArrowUpRight,
   Minus,
+  MousePointer2,
   Percent,
   TrendingUp,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -30,6 +33,7 @@ import {
   formatPercentage,
   formatPercentageShort,
 } from '../../utils/formatters.ts';
+import { AnimatedNumber } from '../common/AnimatedNumber.tsx';
 import { FinancialTable } from './FinancialTable.tsx';
 import './NumbersSection.css';
 
@@ -154,6 +158,7 @@ function shortYearLabel(financialYear: string): string {
 
 export function NumbersSection({ dataset }: NumbersSectionProps) {
   const { financialYears, financialSummary: summary, issues } = dataset;
+  const [focusedFy, setFocusedFy] = useState<string | null>(null);
 
   const chartData = useMemo<ChartDatum[]>(
     () =>
@@ -193,15 +198,12 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
   const flaggedYearsCount = chartData.filter((d) => d.highIssueIds.length > 0).length;
   const xAxisInterval = chartData.length > 12 ? ('preserveStartEnd' as const) : 0;
 
-  const revenueLabel =
-    summary.latestRevenueInr !== null
-      ? formatInrCompact(summary.latestRevenueInr)
-      : '—';
+  const activeDatum = focusedFy
+    ? chartData.find((datum) => datum.fy === focusedFy) ?? null
+    : null;
+  const maxRevenueCr = Math.max(1, ...chartData.map((datum) => datum.revenueCr ?? 0));
+  const toggleFocus = (fy: string) => setFocusedFy((prev) => (prev === fy ? null : fy));
 
-  const profitLabel =
-    summary.latestProfitInr !== null
-      ? formatInrCompact(summary.latestProfitInr)
-      : '—';
   const latestIsLoss = summary.latestProfitInr !== null && summary.latestProfitInr < 0;
 
   let growthValue = '—';
@@ -241,8 +243,6 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
     growthFoot = 'This is the first year with accounts in the file';
   }
 
-  const marginValue =
-    summary.latestMarginPct !== null ? formatPercentage(summary.latestMarginPct) : '—';
   const marginTone =
     summary.latestMarginPct !== null && summary.latestMarginPct < 0 ? 'text-critical' : '';
 
@@ -275,7 +275,13 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
                 Revenue
               </span>
             </div>
-            <p className="kpi-value tabular">{revenueLabel}</p>
+            <p className="kpi-value tabular">
+              {summary.latestRevenueInr !== null ? (
+                <AnimatedNumber value={summary.latestRevenueInr} format={formatInrCompact} />
+              ) : (
+                '—'
+              )}
+            </p>
             <p className="kpi-foot">
               {firstReported && summary.latestFinancialYear
                 ? `Compared with ${formatInrCompact(firstReported.revenueInr)} in FY ${firstReported.financialYear}`
@@ -295,7 +301,11 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
               </span>
             </div>
             <p className={`kpi-value tabular ${latestIsLoss ? 'text-critical' : 'text-positive'}`}>
-              {profitLabel}
+              {summary.latestProfitInr !== null ? (
+                <AnimatedNumber value={summary.latestProfitInr} format={formatInrCompact} />
+              ) : (
+                '—'
+              )}
             </p>
             <p className="kpi-foot">
               {latestIsLoss
@@ -319,7 +329,14 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
             </div>
             <p className={`kpi-value kpi-value--icon tabular ${growthTone}`}>
               {growthIcon}
-              {growthValue}
+              {summary.latestRevenueGrowthPct !== null ? (
+                <AnimatedNumber
+                  value={summary.latestRevenueGrowthPct}
+                  format={(value) => formatPercentageShort(value, { signed: true })}
+                />
+              ) : (
+                growthValue
+              )}
             </p>
             <p className={`kpi-foot ${latestHighIssue ? 'kpi-foot--warn' : ''}`}>{growthFoot}</p>
           </article>
@@ -333,9 +350,172 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
                 Profit margin
               </span>
             </div>
-            <p className={`kpi-value tabular ${marginTone}`}>{marginValue}</p>
+            <p className={`kpi-value tabular ${marginTone}`}>
+              {summary.latestMarginPct !== null ? (
+                <AnimatedNumber value={summary.latestMarginPct} format={formatPercentage} />
+              ) : (
+                '—'
+              )}
+            </p>
             <p className="kpi-foot">Profit as a share of revenue</p>
           </article>
+        </div>
+
+        <div className="card year-explorer">
+          <div className="year-explorer__head">
+            <div>
+              <p className="year-explorer__eyebrow">Year explorer</p>
+              <p className="year-explorer__title">Spotlight any financial year</p>
+            </div>
+            <p className="year-explorer__hint">
+              <MousePointer2 size={13} aria-hidden="true" />
+              Pick a year or click a bar in either chart
+            </p>
+          </div>
+
+          <div className="year-rail" role="group" aria-label="Financial years">
+            {chartData.map((datum) => {
+              const isActive = activeDatum?.fy === datum.fy;
+              const barHeight =
+                datum.revenueCr !== null
+                  ? 5 + (datum.revenueCr / maxRevenueCr) * 24
+                  : 5;
+              const pillClasses = [
+                'year-pill',
+                isActive ? 'is-active' : '',
+                datum.isMissing ? 'is-missing' : '',
+                datum.highIssueIds.length > 0 ? 'is-flagged' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+
+              return (
+                <button
+                  key={datum.fy}
+                  type="button"
+                  className={pillClasses}
+                  aria-pressed={isActive}
+                  aria-label={`FY ${datum.fy}${
+                    datum.isMissing ? ', no accounts filed' : ''
+                  }${
+                    datum.highIssueIds.length > 0
+                      ? ', has a high-priority data note'
+                      : ''
+                  }`}
+                  onClick={() => toggleFocus(datum.fy)}
+                >
+                  <span className="year-pill__spark" aria-hidden="true">
+                    {datum.isMissing ? (
+                      <span className="year-pill__gap" />
+                    ) : (
+                      <span
+                        className="year-pill__bar"
+                        style={{ height: `${barHeight.toFixed(1)}px` }}
+                      />
+                    )}
+                    {datum.highIssueIds.length > 0 && (
+                      <span className="year-pill__flag" />
+                    )}
+                  </span>
+                  <span className="year-pill__fy">{datum.axisLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className={`year-spotlight${activeDatum ? ' is-active' : ''}`}
+            aria-live="polite"
+          >
+            {activeDatum ? (
+              <>
+                <div className="year-spotlight__main">
+                  <span className="year-spotlight__badge">FY {activeDatum.fy}</span>
+                  {activeDatum.isMissing ? (
+                    <p className="year-spotlight__note">
+                      No accounts were filed for this year. It stays a blank gap in
+                      the charts — never zero.
+                    </p>
+                  ) : (
+                    <dl className="year-spotlight__stats">
+                      <div>
+                        <dt>Revenue</dt>
+                        <dd className="tabular">
+                          {activeDatum.revenueInr !== null
+                            ? formatInrCompact(activeDatum.revenueInr)
+                            : '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>
+                          {activeDatum.profitInr !== null && activeDatum.profitInr < 0
+                            ? 'Loss'
+                            : 'Profit'}
+                        </dt>
+                        <dd
+                          className={`tabular ${
+                            activeDatum.profitInr !== null && activeDatum.profitInr < 0
+                              ? 'text-critical'
+                              : activeDatum.profitInr !== null
+                                ? 'text-positive'
+                                : ''
+                          }`}
+                        >
+                          {activeDatum.profitInr !== null
+                            ? formatInrCompact(activeDatum.profitInr)
+                            : '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Margin</dt>
+                        <dd className="tabular">
+                          {activeDatum.marginPct !== null
+                            ? formatPercentage(activeDatum.marginPct)
+                            : '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Revenue change</dt>
+                        <dd className="tabular">{describeGrowth(activeDatum)}</dd>
+                      </div>
+                    </dl>
+                  )}
+                  {activeDatum.highIssueIds.length > 0 &&
+                    activeDatum.revenueInr !== null && (
+                      <a
+                        href={`#issue-${activeDatum.highIssueIds[0]}`}
+                        className="year-spotlight__flag"
+                      >
+                        <AlertCircle size={12} aria-hidden="true" />
+                        High-priority data note
+                      </a>
+                    )}
+                </div>
+                <div className="year-spotlight__actions">
+                  <a
+                    href={`#year-${activeDatum.fy}`}
+                    className="btn btn-sm year-spotlight__jump"
+                  >
+                    Open year story
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setFocusedFy(null)}
+                  >
+                    <X size={14} aria-hidden="true" />
+                    Clear
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="year-spotlight__idle">
+                <MousePointer2 size={14} aria-hidden="true" />
+                Select a year to spotlight it across both charts and the table.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="charts-grid">
@@ -352,15 +532,22 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
               <span className="badge badge--teal">₹ Crore</span>
             </figcaption>
             <div
-              className="chart-canvas"
+              className="chart-canvas chart-canvas--interactive"
               role="img"
-              aria-label="Bar chart of revenue in crore rupees by financial year. Use the table below for exact values."
+              aria-label="Bar chart of revenue in crore rupees by financial year. Click a bar to spotlight the year, or use the year explorer or table for exact values."
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={chartData}
                   margin={{ top: 24, right: 8, left: 0, bottom: 0 }}
                   barCategoryGap="26%"
+                  syncId="financial-years"
+                  onClick={(state) => {
+                    const payload = state?.activePayload?.[0]?.payload as
+                      | ChartDatum
+                      | undefined;
+                    if (payload?.fy) toggleFocus(payload.fy);
+                  }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf3" vertical={false} />
                   <XAxis
@@ -412,6 +599,9 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
                       <Cell
                         key={d.fy}
                         fill={d.highIssueIds.length > 0 ? FLAG_COLOR : REVENUE_COLOR}
+                        fillOpacity={
+                          activeDatum && activeDatum.fy !== d.fy ? 0.28 : 1
+                        }
                       />
                     ))}
                   </Bar>
@@ -435,15 +625,22 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
               <span className="badge badge--teal">₹ Lakh</span>
             </figcaption>
             <div
-              className="chart-canvas"
+              className="chart-canvas chart-canvas--interactive"
               role="img"
-              aria-label="Bar chart of profit or loss in lakh rupees by financial year. Use the table below for exact values."
+              aria-label="Bar chart of profit or loss in lakh rupees by financial year. Click a bar to spotlight the year, or use the year explorer or table for exact values."
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={chartData}
                   margin={{ top: 24, right: 8, left: 0, bottom: 0 }}
                   barCategoryGap="26%"
+                  syncId="financial-years"
+                  onClick={(state) => {
+                    const payload = state?.activePayload?.[0]?.payload as
+                      | ChartDatum
+                      | undefined;
+                    if (payload?.fy) toggleFocus(payload.fy);
+                  }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf3" vertical={false} />
                   <XAxis
@@ -492,6 +689,9 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
                             ? LOSS_COLOR
                             : PROFIT_COLOR
                         }
+                        fillOpacity={
+                          activeDatum && activeDatum.fy !== d.fy ? 0.28 : 1
+                        }
                       />
                     ))}
                   </Bar>
@@ -504,7 +704,11 @@ export function NumbersSection({ dataset }: NumbersSectionProps) {
           </figure>
         </div>
 
-        <FinancialTable financialYears={financialYears} issues={issues} />
+        <FinancialTable
+          financialYears={financialYears}
+          issues={issues}
+          focusedFy={activeDatum?.fy ?? null}
+        />
       </div>
     </section>
   );

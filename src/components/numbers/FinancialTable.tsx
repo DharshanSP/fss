@@ -6,6 +6,7 @@ import { RevisedBadge } from '../common/StatusBadge.tsx';
 interface FinancialTableProps {
   financialYears: FinancialYearData[];
   issues: DataQualityIssue[];
+  focusedFy?: string | null;
 }
 
 function isHighIssueForYear(issue: DataQualityIssue, financialYear: string): boolean {
@@ -13,7 +14,11 @@ function isHighIssueForYear(issue: DataQualityIssue, financialYear: string): boo
   return issue.affectedFinancialYears[issue.affectedFinancialYears.length - 1] === financialYear;
 }
 
-export function FinancialTable({ financialYears, issues }: FinancialTableProps) {
+export function FinancialTable({
+  financialYears,
+  issues,
+  focusedFy = null,
+}: FinancialTableProps) {
   return (
     <div className="card table-card">
       <div className="table-head">
@@ -56,6 +61,7 @@ export function FinancialTable({ financialYears, issues }: FinancialTableProps) 
               const rowClasses = [
                 fy.isMissing ? 'fy-row--missing' : '',
                 highIssues.length > 0 ? 'fy-row--flag' : '',
+                fy.financialYear === focusedFy ? 'fy-row--focus' : '',
               ]
                 .filter(Boolean)
                 .join(' ');

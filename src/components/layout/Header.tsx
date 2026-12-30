@@ -1,25 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Check, Download, Menu, X } from 'lucide-react';
+import { Check, Download, Menu, Search, X } from 'lucide-react';
+import { NAV_ITEMS } from './navItems.ts';
 import './Header.css';
 
 interface HeaderProps {
   hasData: boolean;
   hasNumbers: boolean;
   onDownload: () => void;
+  onOpenPalette: () => void;
   downloaded: boolean;
 }
 
-const NAV_ITEMS = [
-  { href: '#overview', label: 'Overview' },
-  { href: '#numbers', label: 'Numbers' },
-  { href: '#timeline', label: 'Year by year' },
-  { href: '#data-notes', label: 'Data notes' },
-  { href: '#method', label: 'Method' },
-] as const;
-
-export function Header({ hasData, hasNumbers, onDownload, downloaded }: HeaderProps) {
+export function Header({
+  hasData,
+  hasNumbers,
+  onDownload,
+  onOpenPalette,
+  downloaded,
+}: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [shortcutLabel] = useState(() => {
+    if (typeof navigator === 'undefined') return 'Ctrl K';
+    return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+      ? '⌘ K'
+      : 'Ctrl K';
+  });
   const navItems = NAV_ITEMS.filter(
     (item) => item.href !== '#numbers' || hasNumbers,
   );
@@ -39,6 +46,56 @@ export function Header({ hasData, hasNumbers, onDownload, downloaded }: HeaderPr
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!hasData) return;
+    const sectionIds = NAV_ITEMS.filter(
+      (item) => item.href !== '#numbers' || hasNumbers,
+    ).map((item) => item.href.slice(1));
+
+    let rafId = 0;
+
+    const compute = () => {
+      const header = document.querySelector<HTMLElement>('.site-header');
+      const probe = (header?.getBoundingClientRect().height ?? 64) + 120;
+      let current: string | null = sectionIds[0] ?? null;
+
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= probe) current = id;
+      }
+
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        current = sectionIds[sectionIds.length - 1] ?? current;
+      }
+
+      setActiveId((prev) => (prev === current ? prev : current));
+    };
+
+    const onScroll = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        compute();
+      });
+    };
+
+    compute();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onScroll) : null;
+    observer?.observe(document.body);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      observer?.disconnect();
+    };
+  }, [hasData, hasNumbers]);
 
   const downloadLabel = downloaded ? 'Downloaded' : 'Download JSON';
 
@@ -61,11 +118,19 @@ export function Header({ hasData, hasNumbers, onDownload, downloaded }: HeaderPr
 
         {hasData && (
           <nav className="pill-nav" aria-label="Report sections">
-            {navItems.map((item) => (
-              <a key={item.href} href={item.href} className="pill-nav__link">
-                {item.label}
-              </a>
-            ))}
+            {navItems.map((item) => {
+              const isActive = activeId === item.href.slice(1);
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className={`pill-nav__link${isActive ? ' is-active' : ''}`}
+                  aria-current={isActive ? 'location' : undefined}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
           </nav>
         )}
 
@@ -73,7 +138,25 @@ export function Header({ hasData, hasNumbers, onDownload, downloaded }: HeaderPr
           {hasData && (
             <button
               type="button"
-              className="btn btn-primary btn-sm header-download"
+              className="cmd-trigger"
+              onClick={onOpenPalette}
+              aria-label={`Jump to a section, year or data note (${shortcutLabel})`}
+              aria-keyshortcuts="Control+K Meta+K"
+            >
+              <Search size={15} aria-hidden="true" />
+              <span className="cmd-trigger__label">Jump to…</span>
+              <kbd className="cmd-trigger__kbd" aria-hidden="true">
+                {shortcutLabel}
+              </kbd>
+            </button>
+          )}
+
+          {hasData && (
+            <button
+              type="button"
+              className={`btn btn-primary btn-sm header-download${
+                downloaded ? ' is-success' : ''
+              }`}
               onClick={onDownload}
               aria-label="Download filings as JSON"
             >
@@ -108,19 +191,36 @@ export function Header({ hasData, hasNumbers, onDownload, downloaded }: HeaderPr
       {hasData && mobileMenuOpen && (
         <nav id="mobile-nav-drawer" className="mobile-nav" aria-label="Report sections">
           <div className="container mobile-nav__inner">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="mobile-nav__link"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {item.label}
-              </a>
-            ))}
             <button
               type="button"
-              className="btn btn-primary mobile-nav__download"
+              className="mobile-nav__link mobile-nav__search"
+              onClick={() => {
+                onOpenPalette();
+                setMobileMenuOpen(false);
+              }}
+            >
+              <Search size={16} aria-hidden="true" />
+              Jump to a section or year
+            </button>
+            {navItems.map((item) => {
+              const isActive = activeId === item.href.slice(1);
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className={`mobile-nav__link${isActive ? ' is-active' : ''}`}
+                  aria-current={isActive ? 'location' : undefined}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+            <button
+              type="button"
+              className={`btn btn-primary mobile-nav__download${
+                downloaded ? ' is-success' : ''
+              }`}
               onClick={() => {
                 onDownload();
                 setMobileMenuOpen(false);

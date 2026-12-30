@@ -12,6 +12,7 @@ import {
 import type { AnomalySeverity, ProcessedDataset } from '../../types/filing.ts';
 import type { StoryBrief } from '../../utils/story.ts';
 import { formatInrCompact } from '../../utils/formatters.ts';
+import { RevenueSparkline } from './RevenueSparkline.tsx';
 import './CompanyHero.css';
 
 interface CompanyHeroProps {
@@ -78,6 +79,9 @@ export function CompanyHero({
   const capital = company?.initialCapitalInr ?? null;
   const directors = company?.activeDirectors ?? [];
   const hasAccounts = dataset.status === 'ready';
+  const hasTrend =
+    hasAccounts &&
+    dataset.financialYears.some((fy) => !fy.isMissing && fy.revenueInr !== null);
 
   const filingWord = dataset.uniqueFilingCount === 1 ? 'filing' : 'filings';
   const hasMergedDuplicates = dataset.rawFilingCount > dataset.uniqueFilingCount;
@@ -160,18 +164,23 @@ export function CompanyHero({
             </a>
           </div>
 
-          <div className="hero-story">
-            <p className="hero-story__label">The short version</p>
-            <p className="hero-story__lead break-anywhere">{brief.lead}</p>
-            {brief.context && (
-              <p className="hero-story__context break-anywhere">{brief.context}</p>
-            )}
+          <div
+            className={`hero-story-grid${hasTrend ? '' : ' hero-story-grid--single'}`}
+          >
+            <div className="hero-story">
+              <p className="hero-story__label">The short version</p>
+              <p className="hero-story__lead break-anywhere">{brief.lead}</p>
+              {brief.context && (
+                <p className="hero-story__context break-anywhere">{brief.context}</p>
+              )}
+            </div>
+            {hasTrend && <RevenueSparkline financialYears={dataset.financialYears} />}
           </div>
 
           <div className="hero-actions">
             <button
               type="button"
-              className="btn btn-primary btn-lg"
+              className={`btn btn-primary btn-lg${downloaded ? ' is-success' : ''}`}
               onClick={onDownload}
               aria-label="Download filings as JSON"
             >

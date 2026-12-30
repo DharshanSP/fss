@@ -1,0 +1,248 @@
+.hero-trend {
+  position: relative;
+  min-width: 0;
+  padding: 0.85rem 0.95rem 0.65rem;
+  border-radius: 14px;
+  border: 1px solid rgba(197, 212, 250, 0.85);
+  background:
+    radial-gradient(120% 120% at 100% 0%, rgba(45, 212, 191, 0.12), transparent 60%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.86), rgba(235, 244, 255, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hero-trend__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.15rem;
+}
+
+.hero-trend__eyebrow {
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.hero-trend__caption {
+  margin-top: 0.1rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hero-trend__latest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+  text-align: right;
+  min-width: 0;
+}
+
+.hero-trend__latest-value {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hero-trend__latest-label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.spark-wrap {
+  position: relative;
+  margin-top: 0.2rem;
+}
+
+.spark-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.spark-line {
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 2px 5px rgba(49, 87, 200, 0.28));
+  animation: sparkDraw 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
+}
+
+.spark-area {
+  opacity: 0;
+  animation: sparkAreaIn 1s ease 0.45s forwards;
+}
+
+.spark-guide {
+  stroke: rgba(49, 87, 200, 0.24);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.spark-pulse {
+  fill: rgba(20, 184, 166, 0.32);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkPulse 2.2s ease-out infinite;
+}
+
+.spark-point {
+  cursor: pointer;
+  outline: none;
+}
+
+.spark-point__halo {
+  fill: rgba(56, 189, 248, 0.22);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.spark-point.is-hovered .spark-point__halo,
+.spark-point:focus-visible .spark-point__halo {
+  opacity: 1;
+}
+
+.spark-point__dot {
+  fill: #ffffff;
+  stroke: #3157c8;
+  stroke-width: 1.8;
+  transition: stroke 0.18s ease;
+}
+
+.spark-point.is-hovered .spark-point__dot,
+.spark-point:focus-visible .spark-point__dot {
+  stroke: #0e7c82;
+}
+
+.spark-point__dot--latest {
+  fill: #0e7c82;
+  stroke: #ffffff;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 5px rgba(20, 184, 166, 0.7));
+}
+
+.spark-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.spark-point:focus-visible .spark-hit {
+  stroke: rgba(49, 87, 200, 0.65);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+.spark-tooltip {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, calc(-100% - 6px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  padding: 0.32rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(13, 34, 68, 0.94);
+  color: #ffffff;
+  box-shadow: 0 12px 24px -14px rgba(13, 34, 68, 0.8);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: sparkTooltipIn 0.14s ease;
+}
+
+.spark-tooltip--below {
+  transform: translate(-50%, 12px);
+}
+
+.spark-tooltip__fy {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: #93c5fd;
+}
+
+.spark-tooltip__value {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.hero-trend__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.1rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(197, 212, 250, 0.55);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+
+.hero-trend__hint {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+
+@keyframes sparkDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sparkAreaIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sparkPulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.7);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes sparkTooltipIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark-line {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .spark-area {
+    opacity: 1;
+    animation: none;
+  }
+  .spark-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -63,12 +63,14 @@ function createParticles(width: number, height: number): Particle[] {
 
 export function InteractiveBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const cursorEl = cursorRef.current;
 
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let prefersReducedMotion = reducedMotionQuery.matches;
@@ -85,6 +87,10 @@ export function InteractiveBackdrop() {
       parallaxX: 0,
       parallaxY: 0,
     };
+
+    let cursorX = -9999;
+    let cursorY = -9999;
+    let hasCursorPosition = false;
 
     const resize = () => {
       width = window.innerWidth;
@@ -104,6 +110,11 @@ export function InteractiveBackdrop() {
       mouse.x = event.clientX;
       mouse.y = event.clientY;
       mouse.active = true;
+      if (!hasCursorPosition) {
+        cursorX = event.clientX;
+        cursorY = event.clientY;
+        hasCursorPosition = true;
+      }
     };
 
     const handleMouseLeave = () => {
@@ -120,6 +131,20 @@ export function InteractiveBackdrop() {
       const lerpFactor = Math.min(0.18, 0.085 * Math.max(dtScale, 1));
 
       ctx.clearRect(0, 0, width, height);
+
+      if (cursorEl) {
+        if (animate && mouse.active) {
+          const cursorLerp = Math.min(0.24, 0.12 * Math.max(dtScale, 1));
+          cursorX = lerp(cursorX, mouse.x, cursorLerp);
+          cursorY = lerp(cursorY, mouse.y, cursorLerp);
+          cursorEl.style.opacity = '1';
+          cursorEl.style.transform = `translate3d(${(cursorX - 280).toFixed(1)}px, ${(
+            cursorY - 280
+          ).toFixed(1)}px, 0)`;
+        } else {
+          cursorEl.style.opacity = '0';
+        }
+      }
 
       const targetParallaxX = mouse.active
         ? ((mouse.x / Math.max(width, 1)) - 0.5) * -10
@@ -298,6 +323,7 @@ export function InteractiveBackdrop() {
     <div className="interactive-backdrop" aria-hidden="true">
       <div className="interactive-backdrop__base" />
       <div className="interactive-backdrop__dots" />
+      <div ref={cursorRef} className="interactive-backdrop__cursor" />
       <canvas ref={canvasRef} className="interactive-backdrop__canvas" />
     </div>
   );
