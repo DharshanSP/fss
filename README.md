@@ -161,6 +161,12 @@ Cumulative reported revenue across primary/revised accounts: **₹27,12,21,000**
 
 ---
 
+## AI Assistance Log
+
+A summary of the AI-assisted session, key user requests, phase-by-phase changes and verification results is in [`docs/ai-chat-history.md`](docs/ai-chat-history.md).
+
+---
+
 ## Local Development & Verification
 
 ```bash
